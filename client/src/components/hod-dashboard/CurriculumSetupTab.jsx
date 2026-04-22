@@ -1,0 +1,1032 @@
+import { useEffect, useMemo, useState } from "react";
+import { saveHodPlannerForClass } from "../../sharedPlannerStore";
+import { getHodPlannerForClass } from "../../sharedPlannerStore";
+
+const transientPlannerCache = {
+  selectedClassName: "",
+  lessonPlannerByClass: {},
+  rowEditModeByClass: {},
+  savedPlannerByClass: {},
+  savedPlannerClassName: "",
+};
+
+function CurriculumSetupTab({ standards }) {
+  const plannerColumns = [
+    { key: "keyConcept", label: "Key Concepts/Subtopic" },
+    { key: "learningOutcomes", label: "Learning Outcomes" },
+    { key: "methodology", label: "Methodology/Pedagogy" },
+    { key: "teachingAids", label: "Teaching Aids" },
+    { key: "assignment", label: "Assignment" },
+    { key: "reference", label: "Reference" },
+    { key: "activity", label: "Activity" },
+    { key: "assessmentCriteria", label: "Assessment Criteria" },
+  ];
+
+  const createEmptyRow = () => ({
+    keyConcept: "",
+    learningOutcomes: "",
+    methodology: "",
+    teachingAids: "",
+    assignment: "",
+    reference: "",
+    activity: "",
+    assessmentCriteria: "",
+  });
+
+  const createInitialPlanner = (className) => ({
+    topic: "",
+    term: "Unit Test 1",
+    date: "",
+    noOfClasses: "",
+    grade: className,
+    subject: "Science",
+    introduction: "",
+    suggestions: "",
+    rows: [createEmptyRow()],
+  });
+
+  const clonePlanner = (planner) => JSON.parse(JSON.stringify(planner));
+  const normalizeTopicKey = (topic = "") => topic.trim().toLowerCase();
+
+  const classNames = useMemo(
+    () => [...new Set(standards.map((item) => item.className))],
+    [standards],
+  );
+  const [selectedClassName, setSelectedClassName] = useState(
+    transientPlannerCache.selectedClassName || classNames[0] || "",
+  );
+  const [isLessonPlannerOpen, setIsLessonPlannerOpen] = useState(false);
+  const [activePlannerClassName, setActivePlannerClassName] = useState("");
+  const [activeSectionIndex, setActiveSectionIndex] = useState({});
+  const [lessonPlannerByClass, setLessonPlannerByClass] = useState(
+    transientPlannerCache.lessonPlannerByClass,
+  );
+  const [savedPlannerByClass, setSavedPlannerByClass] = useState(
+    transientPlannerCache.savedPlannerByClass,
+  );
+  const [rowEditModeByClass, setRowEditModeByClass] = useState(
+    transientPlannerCache.rowEditModeByClass,
+  );
+  const [savedPlannerClassName, setSavedPlannerClassName] = useState(
+    transientPlannerCache.savedPlannerClassName,
+  );
+  const [pendingDeleteSectionIndex, setPendingDeleteSectionIndex] =
+    useState(null);
+  const [showSaveSuccess, setShowSaveSuccess] = useState(false);
+
+  useEffect(() => {
+    if (showSaveSuccess) {
+      const timer = setTimeout(() => setShowSaveSuccess(false), 3000);
+      return () => clearTimeout(timer);
+    }
+  }, [showSaveSuccess]);
+
+  useEffect(() => {
+    if (!selectedClassName && classNames.length > 0) {
+      setSelectedClassName(classNames[0]);
+    }
+  }, [classNames, selectedClassName]);
+
+  useEffect(() => {
+    transientPlannerCache.selectedClassName = selectedClassName;
+  }, [selectedClassName]);
+
+  useEffect(() => {
+    transientPlannerCache.lessonPlannerByClass = lessonPlannerByClass;
+  }, [lessonPlannerByClass]);
+
+  useEffect(() => {
+    transientPlannerCache.savedPlannerByClass = savedPlannerByClass;
+  }, [savedPlannerByClass]);
+
+  useEffect(() => {
+    transientPlannerCache.rowEditModeByClass = rowEditModeByClass;
+  }, [rowEditModeByClass]);
+
+  useEffect(() => {
+    transientPlannerCache.savedPlannerClassName = savedPlannerClassName;
+  }, [savedPlannerClassName]);
+
+  const filteredStandards = useMemo(
+    () =>
+      standards.filter((item) =>
+        selectedClassName ? item.className === selectedClassName : true,
+      ),
+    [selectedClassName, standards],
+  );
+
+  const activeLessonPlanner = activePlannerClassName
+    ? lessonPlannerByClass[activePlannerClassName]?.[
+        activeSectionIndex[activePlannerClassName] ?? 0
+      ]
+    : null;
+
+  const openLessonPlanner = (className) => {
+    setSelectedClassName(className);
+    setActivePlannerClassName(className);
+    setActiveSectionIndex((prev) => ({
+      ...prev,
+      [className]: prev[className] ?? 0,
+    }));
+    setLessonPlannerByClass((prev) => ({
+      ...prev,
+      [className]: prev[className] ?? [createInitialPlanner(className)],
+    }));
+    setIsLessonPlannerOpen(true);
+  };
+
+  const closeLessonPlanner = () => setIsLessonPlannerOpen(false);
+
+  const closeDeleteSectionDialog = () => setPendingDeleteSectionIndex(null);
+
+  const saveLessonPlanner = () => {
+    if (!activePlannerClassName) {
+      return;
+    }
+
+    const sectionIndex = activeSectionIndex[activePlannerClassName] ?? 0;
+    const plannerToSave =
+      lessonPlannerByClass[activePlannerClassName]?.[sectionIndex];
+    if (!plannerToSave) {
+      return;
+    }
+
+    const existingPlanner = getHodPlannerForClass(activePlannerClassName);
+    const existingTopics = Array.isArray(existingPlanner?.topics)
+      ? existingPlanner.topics
+      : [existingPlanner?.topic];
+    const nextTopics = [...existingTopics, plannerToSave.topic]
+      .map((topic) => topic?.trim())
+      .filter(Boolean)
+      .filter(
+        (topic, index, allTopics) =>
+          allTopics.findIndex(
+            (candidate) => candidate.toLowerCase() === topic.toLowerCase(),
+          ) === index,
+      );
+    const topicKey = normalizeTopicKey(plannerToSave.topic);
+    const nextLessonPlansByTopic = {
+      ...(existingPlanner?.lessonPlansByTopic ?? {}),
+      ...(topicKey ? { [topicKey]: clonePlanner(plannerToSave) } : {}),
+    };
+
+    setSavedPlannerByClass((prev) => ({
+      ...prev,
+      [activePlannerClassName]: clonePlanner(plannerToSave),
+    }));
+    saveHodPlannerForClass(activePlannerClassName, {
+      ...plannerToSave,
+      topics: nextTopics,
+      lessonPlansByTopic: nextLessonPlansByTopic,
+      topic: plannerToSave.topic?.trim() || nextTopics[0] || "",
+    });
+
+    setSavedPlannerClassName(activePlannerClassName);
+    setShowSaveSuccess(true);
+  };
+
+  const editSavedLessonPlanner = (className) => {
+    const savedPlanner = savedPlannerByClass[className];
+    if (!savedPlanner) {
+      openLessonPlanner(className);
+      return;
+    }
+
+    setSelectedClassName(className);
+    setActivePlannerClassName(className);
+    setActiveSectionIndex((prev) => ({
+      ...prev,
+      [className]: 0,
+    }));
+    setLessonPlannerByClass((prev) => ({
+      ...prev,
+      [className]: [clonePlanner(savedPlanner)],
+    }));
+    setRowEditModeByClass((prev) => ({
+      ...prev,
+      [`${className}-0`]: Object.fromEntries(
+        savedPlanner.rows.map((_, index) => [index, true]),
+      ),
+    }));
+    setIsLessonPlannerOpen(true);
+  };
+
+  const updatePlannerField = (field, value) => {
+    if (!activePlannerClassName) {
+      return;
+    }
+
+    const sectionIndex = activeSectionIndex[activePlannerClassName] ?? 0;
+    setLessonPlannerByClass((prev) => ({
+      ...prev,
+      [activePlannerClassName]: prev[activePlannerClassName].map(
+        (planner, index) =>
+          index === sectionIndex ? { ...planner, [field]: value } : planner,
+      ),
+    }));
+  };
+
+  const updatePlannerRow = (rowIndex, field, value) => {
+    if (!activePlannerClassName) {
+      return;
+    }
+
+    const sectionIndex = activeSectionIndex[activePlannerClassName] ?? 0;
+    setLessonPlannerByClass((prev) => ({
+      ...prev,
+      [activePlannerClassName]: prev[activePlannerClassName].map(
+        (planner, index) =>
+          index === sectionIndex
+            ? {
+                ...planner,
+                rows: planner.rows.map((row, rowIdx) =>
+                  rowIdx === rowIndex ? { ...row, [field]: value } : row,
+                ),
+              }
+            : planner,
+      ),
+    }));
+  };
+
+  const addPlannerRow = () => {
+    if (!activePlannerClassName) {
+      return;
+    }
+
+    const sectionIndex = activeSectionIndex[activePlannerClassName] ?? 0;
+    setLessonPlannerByClass((prev) => ({
+      ...prev,
+      [activePlannerClassName]: prev[activePlannerClassName].map(
+        (planner, index) =>
+          index === sectionIndex
+            ? {
+                ...planner,
+                rows: [...planner.rows, createEmptyRow()],
+              }
+            : planner,
+      ),
+    }));
+  };
+
+  const removePlannerRow = (rowIndex) => {
+    if (!activePlannerClassName) {
+      return;
+    }
+
+    const sectionIndex = activeSectionIndex[activePlannerClassName] ?? 0;
+    setLessonPlannerByClass((prev) => ({
+      ...prev,
+      [activePlannerClassName]: prev[activePlannerClassName].map(
+        (planner, index) =>
+          index === sectionIndex
+            ? {
+                ...planner,
+                rows: planner.rows.filter((_, idx) => idx !== rowIndex),
+              }
+            : planner,
+      ),
+    }));
+
+    setRowEditModeByClass((prev) => {
+      const classRowModes =
+        prev[`${activePlannerClassName}-${sectionIndex}`] ?? {};
+      const reindexedModes = {};
+
+      Object.entries(classRowModes).forEach(([indexText, isEditable]) => {
+        const index = Number(indexText);
+
+        if (index < rowIndex) {
+          reindexedModes[index] = isEditable;
+        }
+
+        if (index > rowIndex) {
+          reindexedModes[index - 1] = isEditable;
+        }
+      });
+
+      return {
+        ...prev,
+        [`${activePlannerClassName}-${sectionIndex}`]: reindexedModes,
+      };
+    });
+  };
+
+  const savePlannerRow = (rowIndex) => {
+    if (!activePlannerClassName) {
+      return;
+    }
+
+    const sectionIndex = activeSectionIndex[activePlannerClassName] ?? 0;
+    setRowEditModeByClass((prev) => ({
+      ...prev,
+      [`${activePlannerClassName}-${sectionIndex}`]: {
+        ...(prev[`${activePlannerClassName}-${sectionIndex}`] ?? {}),
+        [rowIndex]: false,
+      },
+    }));
+  };
+
+  const editPlannerRow = (rowIndex) => {
+    if (!activePlannerClassName) {
+      return;
+    }
+
+    const sectionIndex = activeSectionIndex[activePlannerClassName] ?? 0;
+    setRowEditModeByClass((prev) => ({
+      ...prev,
+      [`${activePlannerClassName}-${sectionIndex}`]: {
+        ...(prev[`${activePlannerClassName}-${sectionIndex}`] ?? {}),
+        [rowIndex]: true,
+      },
+    }));
+  };
+
+  const addSection = () => {
+    if (!activePlannerClassName) {
+      return;
+    }
+
+    setLessonPlannerByClass((prev) => ({
+      ...prev,
+      [activePlannerClassName]: [
+        ...prev[activePlannerClassName],
+        createInitialPlanner(activePlannerClassName),
+      ],
+    }));
+
+    const newSectionIndex =
+      lessonPlannerByClass[activePlannerClassName]?.length ?? 0;
+    setActiveSectionIndex((prev) => ({
+      ...prev,
+      [activePlannerClassName]: newSectionIndex,
+    }));
+  };
+
+  const openDeleteSectionDialog = (sectionIndex) => {
+    setPendingDeleteSectionIndex(sectionIndex);
+  };
+
+  const deleteSection = (sectionIndex) => {
+    if (!activePlannerClassName) {
+      return;
+    }
+
+    setLessonPlannerByClass((prev) => {
+      const nextSections = (prev[activePlannerClassName] ?? []).filter(
+        (_, index) => index !== sectionIndex,
+      );
+
+      return {
+        ...prev,
+        [activePlannerClassName]:
+          nextSections.length > 0
+            ? nextSections
+            : [createInitialPlanner(activePlannerClassName)],
+      };
+    });
+
+    setRowEditModeByClass((prev) => {
+      const nextRowModes = {};
+
+      Object.entries(prev).forEach(([key, value]) => {
+        if (!key.startsWith(`${activePlannerClassName}-`)) {
+          nextRowModes[key] = value;
+        }
+      });
+
+      return nextRowModes;
+    });
+
+    setActiveSectionIndex((prev) => {
+      const currentIndex = prev[activePlannerClassName] ?? 0;
+      const nextIndex =
+        sectionIndex < currentIndex
+          ? currentIndex - 1
+          : sectionIndex === currentIndex
+            ? Math.max(0, currentIndex - 1)
+            : currentIndex;
+
+      return {
+        ...prev,
+        [activePlannerClassName]: nextIndex,
+      };
+    });
+
+    closeDeleteSectionDialog();
+  };
+
+  const isRowComplete = (row) =>
+    plannerColumns.every((column) => row[column.key].trim());
+
+  const canAddPlannerRow = Boolean(
+    activeLessonPlanner?.rows.length &&
+    isRowComplete(
+      activeLessonPlanner.rows[activeLessonPlanner.rows.length - 1],
+    ),
+  );
+
+  const isSectionEmpty = (planner) => {
+    return (
+      !planner.topic.trim() &&
+      !planner.date &&
+      !planner.noOfClasses.trim() &&
+      !planner.introduction.trim() &&
+      !planner.rows.some((row) => Object.values(row).some((val) => val.trim()))
+    );
+  };
+
+  const renderPlannerSection = (section, sectionIndex) => {
+    const plannerSectionKey = `${activePlannerClassName}-${sectionIndex}`;
+    const isEmpty = isSectionEmpty(section);
+    const isActiveSection =
+      (activeSectionIndex[activePlannerClassName] ?? 0) === sectionIndex;
+
+    return (
+      <div
+        key={`section-content-${sectionIndex}`}
+        className="rounded-xl border-2 border-slate-300 bg-slate-50 p-4"
+        onFocusCapture={() => {
+          setActiveSectionIndex((prev) => ({
+            ...prev,
+            [activePlannerClassName]: sectionIndex,
+          }));
+        }}
+      >
+        <div className="mb-4 flex items-center justify-between gap-2 border-b pb-3">
+          <h3 className="text-sm font-semibold text-slate-700">
+            Section {sectionIndex + 1}
+          </h3>
+          {sectionIndex > 0 && isEmpty && (
+            <button
+              type="button"
+              onClick={() => openDeleteSectionDialog(sectionIndex)}
+              className="rounded-md bg-rose-100 px-2.5 py-1 text-xs font-semibold text-rose-700 transition hover:bg-rose-200"
+            >
+              Delete Section
+            </button>
+          )}
+        </div>
+
+        <div className="space-y-4">
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-5">
+            <label className="text-xs font-semibold text-slate-600">
+              Topic
+              <input
+                type="text"
+                value={section.topic}
+                onChange={(event) =>
+                  updatePlannerField("topic", event.target.value)
+                }
+                className="mt-1 w-full rounded-md border border-slate-300 px-2 py-1.5 text-sm font-normal text-slate-700"
+              />
+            </label>
+            <label className="text-xs font-semibold text-slate-600">
+              Date
+              <input
+                type="date"
+                value={section.date}
+                onChange={(event) =>
+                  updatePlannerField("date", event.target.value)
+                }
+                className="mt-1 w-full rounded-md border border-slate-300 px-2 py-1.5 text-sm font-normal text-slate-700"
+              />
+            </label>
+            <label className="text-xs font-semibold text-slate-600">
+              No. of Classes
+              <input
+                type="text"
+                value={section.noOfClasses}
+                onChange={(event) =>
+                  updatePlannerField("noOfClasses", event.target.value)
+                }
+                className="mt-1 w-full rounded-md border border-slate-300 px-2 py-1.5 text-sm font-normal text-slate-700"
+              />
+            </label>
+            <label className="text-xs font-semibold text-slate-600">
+              Grade
+              <input
+                type="text"
+                value={section.grade}
+                onChange={(event) =>
+                  updatePlannerField("grade", event.target.value)
+                }
+                className="mt-1 w-full rounded-md border border-slate-300 px-2 py-1.5 text-sm font-normal text-slate-700"
+              />
+            </label>
+            <label className="text-xs font-semibold text-slate-600">
+              Subject
+              <input
+                type="text"
+                value={section.subject}
+                onChange={(event) =>
+                  updatePlannerField("subject", event.target.value)
+                }
+                className="mt-1 w-full rounded-md border border-slate-300 px-2 py-1.5 text-sm font-normal text-slate-700"
+              />
+            </label>
+          </div>
+
+          <label className="block text-xs font-semibold text-slate-600">
+            Introduction
+            <textarea
+              value={section.introduction}
+              onChange={(event) =>
+                updatePlannerField("introduction", event.target.value)
+              }
+              rows={3}
+              className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 text-sm font-normal text-slate-700"
+            />
+          </label>
+
+          <div className="overflow-x-auto rounded-xl border border-slate-200">
+            <table className="min-w-300 table-fixed border-collapse">
+              <thead>
+                <tr className="bg-slate-100">
+                  {plannerColumns.map((column) => (
+                    <th
+                      key={column.key}
+                      className="border border-slate-200 px-2 py-2 text-left text-[11px] font-semibold uppercase tracking-wide text-slate-600"
+                    >
+                      {column.label}
+                    </th>
+                  ))}
+                  <th className="w-20 border border-slate-200 px-2 py-2 text-center text-[11px] font-semibold uppercase tracking-wide text-slate-600">
+                    Row
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {section.rows.map((row, rowIndex) => {
+                  const hasRowData = plannerColumns.some((column) =>
+                    row[column.key].trim(),
+                  );
+                  const isRowComplete = plannerColumns.every((column) =>
+                    row[column.key].trim(),
+                  );
+                  const isRowEditable = hasRowData
+                    ? (rowEditModeByClass[plannerSectionKey]?.[rowIndex] ??
+                      true)
+                    : true;
+                  const isRowSaved = hasRowData && !isRowEditable;
+
+                  return (
+                    <tr key={`section-${sectionIndex}-row-${rowIndex}`}>
+                      {plannerColumns.map((column) => (
+                        <td
+                          key={`${column.key}-${rowIndex}`}
+                          className="border border-slate-200 p-1.5 align-top"
+                        >
+                          <textarea
+                            value={row[column.key]}
+                            onChange={(event) =>
+                              updatePlannerRow(
+                                rowIndex,
+                                column.key,
+                                event.target.value,
+                              )
+                            }
+                            rows={2}
+                            readOnly={!isRowEditable}
+                            className="w-full resize-y rounded-md border border-slate-200 px-2 py-1.5 text-xs text-slate-700 outline-none ring-0 focus:border-emerald-400"
+                          />
+                        </td>
+                      ))}
+                      <td className="border border-slate-200 p-1.5 align-top">
+                        {hasRowData ? (
+                          <div className="space-y-1.5">
+                            <button
+                              type="button"
+                              onClick={() => editPlannerRow(rowIndex)}
+                              className={`w-full rounded-md px-2 py-1 text-xs font-semibold ${
+                                isRowSaved
+                                  ? "bg-blue-600 text-white"
+                                  : "bg-slate-200 text-slate-700"
+                              }`}
+                            >
+                              Edit
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => savePlannerRow(rowIndex)}
+                              disabled={!isRowEditable || !isRowComplete}
+                              className="w-full rounded-md bg-emerald-600 px-2 py-1 text-xs font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50"
+                            >
+                              Save
+                            </button>
+                          </div>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => removePlannerRow(rowIndex)}
+                            className="w-full rounded-md bg-rose-100 px-2 py-1 text-xs font-semibold text-rose-700"
+                          >
+                            Remove
+                          </button>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+
+          {isActiveSection && (
+            <div className="mt-3 flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={addPlannerRow}
+                disabled={!canAddPlannerRow}
+                className="rounded-lg bg-[#183f46] px-3 py-2 text-xs font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                + Add Row
+              </button>
+            </div>
+          )}
+        </div>
+      </div>
+    );
+  };
+
+  return (
+    <section className="space-y-5">
+      <div className="rounded-2xl bg-white/95 p-6 shadow-[0_12px_30px_rgba(17,45,52,0.12)]">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <p className="text-xs font-bold uppercase tracking-[0.14em] text-[#16a34a]">
+              Central Definition Layer
+            </p>
+            <h2 className="mt-2 text-2xl font-bold tracking-tight text-slate-800">
+              Science Curriculum Setup
+            </h2>
+            <p className="mt-2 max-w-3xl text-sm leading-7 text-slate-600">
+              Define standardized learning outcomes, assessment criteria, and
+              references for Science only. Teachers will use these fields as
+              locked standards in lesson plans.
+            </p>
+          </div>
+          <div className="rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-700">
+            Locked Standards
+          </div>
+        </div>
+
+        <div className="mt-5">
+          <h3 className="text-sm font-semibold text-slate-700">
+            Assigned Classes
+          </h3>
+          <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {classNames.map((className) => {
+              const isSelected = className === selectedClassName;
+              return (
+                <article
+                  key={className}
+                  className={`rounded-xl border px-4 py-3 text-left transition ${
+                    isSelected
+                      ? "border-emerald-500 bg-emerald-50 shadow-[0_8px_20px_rgba(16,185,129,0.20)]"
+                      : "border-slate-200 bg-white hover:border-emerald-300"
+                  }`}
+                >
+                  <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+                    Class Card
+                  </p>
+                  <p className="mt-1 text-lg font-bold text-slate-800">
+                    {className}
+                  </p>
+                  <p className="mt-1 text-xs text-slate-600">
+                    Science Curriculum
+                  </p>
+                  <div className="mt-3">
+                    <button
+                      type="button"
+                      onClick={() => openLessonPlanner(className)}
+                      className={`rounded-md px-3 py-1.5 text-xs font-semibold ${
+                        isSelected
+                          ? "bg-emerald-600 text-white"
+                          : "bg-[#183f46] text-white"
+                      }`}
+                    >
+                      Manage Curriculum
+                    </button>
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+        </div>
+
+        <div className="mt-5 grid gap-4 xl:grid-cols-3">
+          {filteredStandards.map((item) => {
+            const plannerData = lessonPlannerByClass[item.className]?.[0];
+            const hasPlannerData = Boolean(
+              plannerData?.topic?.trim() ||
+              plannerData?.noOfClasses?.trim() ||
+              plannerData?.rows?.some((row) => row.keyConcept.trim()),
+            );
+            const topicOrChapter = plannerData?.topic?.trim() || "";
+            const lectures = plannerData?.noOfClasses?.trim() || "Not set";
+            const subtopics =
+              plannerData?.rows
+                ?.map((row) => row.keyConcept.trim())
+                .filter(Boolean) ?? [];
+            const displaySubtopics = subtopics;
+            const lectureText =
+              lectures === "Not set" ? "Lectures TBD" : `${lectures} lectures`;
+
+            return (
+              <article
+                key={`${item.className}-${item.subject}-${item.topic}`}
+                className="rounded-2xl border border-slate-200 bg-slate-50 p-4"
+              >
+                <p className="text-xs font-semibold uppercase tracking-wide text-[#16a34a]">
+                  {item.className} • {item.subject}
+                </p>
+                <h3 className="mt-2 text-lg font-semibold text-slate-800">
+                  {item.chapter}: {item.topic}
+                </h3>
+
+                <div className="mt-4 rounded-xl border border-emerald-200 bg-white p-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-emerald-700">
+                      Lesson Planner Snapshot
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => editSavedLessonPlanner(item.className)}
+                      disabled={!savedPlannerByClass[item.className]}
+                      className="rounded-md bg-sky-100 px-2.5 py-1 text-[11px] font-semibold text-sky-800 disabled:cursor-not-allowed disabled:opacity-50"
+                    >
+                      Edit This Lesson
+                    </button>
+                  </div>
+
+                  {hasPlannerData ? (
+                    <>
+                      <div className="mt-3 rounded-xl border border-slate-200 bg-slate-50 p-3">
+                        <div className="grid grid-cols-1 gap-3 md:grid-cols-[minmax(150px,180px)_1fr] md:items-start">
+                          <div className="relative rounded-xl border-2 border-sky-300 bg-sky-50 px-3 py-3">
+                            <p className="text-xs font-semibold text-slate-700">
+                              Selected Topic
+                            </p>
+                            <p className="mt-1 text-sm font-semibold text-slate-800">
+                              {topicOrChapter}
+                            </p>
+                            <span className="pointer-events-none absolute -right-3 top-1/2 hidden h-px w-3 bg-sky-400 md:block" />
+                          </div>
+
+                          <div className="relative pl-4 md:pl-7">
+                            <span className="pointer-events-none absolute bottom-3 left-0 top-3 hidden w-px bg-emerald-300 md:block" />
+                            <div className="space-y-2">
+                              {displaySubtopics.map((subtopic, index) => (
+                                <div
+                                  key={`${subtopic}-${index}`}
+                                  className="relative"
+                                >
+                                  <span className="pointer-events-none absolute -left-4 top-1/2 hidden h-px w-4 bg-emerald-300 md:block" />
+                                  <div className="rounded-lg border border-emerald-300 bg-emerald-50/80 px-3 py-2">
+                                    <p className="text-sm font-medium text-slate-800">
+                                      {subtopic}
+                                    </p>
+                                    <p className="mt-1 text-xs text-emerald-700">
+                                      {lectureText}
+                                    </p>
+                                  </div>
+                                </div>
+                              ))}
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="mt-2 grid grid-cols-2 gap-2">
+                        <div className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2">
+                          <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+                            Subtopics
+                          </p>
+                          <p className="mt-1 text-sm font-semibold text-slate-800">
+                            {displaySubtopics.length}
+                          </p>
+                        </div>
+                        <div className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2">
+                          <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+                            No. of Lectures
+                          </p>
+                          <p className="mt-1 text-sm font-semibold text-slate-800">
+                            {lectures}
+                          </p>
+                        </div>
+                      </div>
+                    </>
+                  ) : (
+                    <p className="mt-3 rounded-lg border border-dashed border-slate-300 bg-slate-50 px-3 py-2 text-xs text-slate-500">
+                      Snapshot cleared after save. Click Edit This Lesson to
+                      reopen with saved data.
+                    </p>
+                  )}
+                </div>
+
+                <div className="mt-4 space-y-3">
+                  <div>
+                    <h4 className="text-sm font-semibold text-slate-700">
+                      Learning Outcomes
+                    </h4>
+                    <div className="mt-2 space-y-2">
+                      {item.learningOutcomes.map((outcome) => (
+                        <div
+                          key={outcome}
+                          className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700"
+                        >
+                          {outcome}
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div>
+                    <h4 className="text-sm font-semibold text-slate-700">
+                      Assessment Criteria
+                    </h4>
+                    <div className="mt-2 space-y-2">
+                      {item.assessmentCriteria.map((criterion) => (
+                        <div
+                          key={criterion}
+                          className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700"
+                        >
+                          {criterion}
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div>
+                    <h4 className="text-sm font-semibold text-slate-700">
+                      Reference Material
+                    </h4>
+                    <div className="mt-2 space-y-2">
+                      {item.references.map((reference) => (
+                        <div
+                          key={reference}
+                          className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700"
+                        >
+                          {reference}
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap gap-2 pt-1">
+                    <button
+                      type="button"
+                      className="rounded-lg bg-[#183f46] px-3 py-2 text-xs font-semibold text-white"
+                    >
+                      Suggest Change
+                    </button>
+                    <button
+                      type="button"
+                      className="rounded-lg bg-slate-200 px-3 py-2 text-xs font-semibold text-slate-700"
+                    >
+                      View / Download
+                    </button>
+                  </div>
+                </div>
+              </article>
+            );
+          })}
+        </div>
+      </div>
+
+      {isLessonPlannerOpen && activeLessonPlanner && (
+        <div
+          className="fixed inset-0 z-60 flex items-center justify-center bg-slate-900/45 p-3 sm:p-6"
+          onClick={closeLessonPlanner}
+        >
+          <section
+            className="max-h-[94vh] w-full max-w-7xl overflow-y-auto rounded-2xl bg-white p-5 shadow-[0_24px_56px_rgba(15,23,42,0.35)]"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <div className="rounded-xl bg-linear-to-r from-emerald-600 to-emerald-500 px-4 py-3 text-white">
+              <p className="text-xs font-semibold uppercase tracking-[0.15em]">
+                Lesson Planner
+              </p>
+              <h4 className="mt-1 text-lg font-bold">
+                {activePlannerClassName} - Science
+              </h4>
+              <p className="mt-1 text-xs font-medium text-emerald-100">
+                Editable only by HOD
+              </p>
+              {savedPlannerClassName === activePlannerClassName && (
+                <p className="mt-1 text-xs font-semibold text-white">Saved</p>
+              )}
+            </div>
+
+            <div className="mt-4 space-y-4">
+              {lessonPlannerByClass[activePlannerClassName]?.[0] &&
+                renderPlannerSection(
+                  lessonPlannerByClass[activePlannerClassName][0],
+                  0,
+                )}
+
+              {lessonPlannerByClass[activePlannerClassName]
+                ?.slice(1)
+                .map((section, index) =>
+                  renderPlannerSection(section, index + 1),
+                )}
+            </div>
+
+            <div className="mt-5 mb-4">
+              <button
+                type="button"
+                onClick={addSection}
+                className="w-full rounded-lg bg-blue-600 px-4 py-3 text-sm font-semibold text-white hover:bg-blue-700 transition"
+              >
+                + Add Section
+              </button>
+            </div>
+
+            <div className="mt-4 flex justify-end gap-2 border-t pt-4">
+              <button
+                type="button"
+                onClick={saveLessonPlanner}
+                className="rounded-lg bg-emerald-600 px-4 py-2 text-xs font-semibold text-white"
+              >
+                Save
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  saveLessonPlanner();
+                  closeLessonPlanner();
+                }}
+                className="rounded-lg bg-slate-200 px-4 py-2 text-xs font-semibold text-slate-700"
+              >
+                Save and Submit
+              </button>
+            </div>
+
+            {pendingDeleteSectionIndex !== null && (
+              <div className="fixed inset-0 z-70 flex items-center justify-center bg-slate-900/50 p-4">
+                <div className="w-full max-w-md rounded-2xl bg-white p-5 shadow-[0_20px_50px_rgba(15,23,42,0.35)]">
+                  <h5 className="text-lg font-semibold text-slate-800">
+                    Delete Section
+                  </h5>
+                  <p className="mt-2 text-sm text-slate-600">
+                    Are you sure you want to delete Section{" "}
+                    {pendingDeleteSectionIndex + 1}? This action cannot be
+                    undone.
+                  </p>
+                  <div className="mt-5 flex justify-end gap-2">
+                    <button
+                      type="button"
+                      onClick={closeDeleteSectionDialog}
+                      className="rounded-lg bg-slate-200 px-4 py-2 text-xs font-semibold text-slate-700"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => deleteSection(pendingDeleteSectionIndex)}
+                      className="rounded-lg bg-rose-600 px-4 py-2 text-xs font-semibold text-white"
+                    >
+                      Delete
+                    </button>
+                  </div>
+                </div>
+              </div>
+            )}
+          </section>
+        </div>
+      )}
+
+      {showSaveSuccess && (
+        <div className="fixed inset-0 z-70 flex items-center justify-center bg-slate-900/30 p-3 sm:p-6">
+          <div className="rounded-2xl bg-white p-8 shadow-[0_20px_50px_rgba(15,23,42,0.35)]">
+            <div className="flex flex-col items-center gap-4">
+              <div className="rounded-full bg-emerald-100 p-3">
+                <svg
+                  className="h-8 w-8 text-emerald-600"
+                  fill="none"
+                  stroke="currentColor"
+                  viewBox="0 0 24 24"
+                >
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    strokeWidth={2}
+                    d="M5 13l4 4L19 7"
+                  />
+                </svg>
+              </div>
+              <p className="text-lg font-semibold text-slate-800">
+                Data Saved Successfully
+              </p>
+              <p className="text-sm text-slate-600 text-center">
+                Your lesson plan has been saved.
+              </p>
+            </div>
+          </div>
+        </div>
+      )}
+    </section>
+  );
+}
+
+export default CurriculumSetupTab;
