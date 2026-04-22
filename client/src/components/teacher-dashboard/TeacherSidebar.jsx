@@ -31,6 +31,15 @@ function TeacherSidebar({ activeMenu, onChangeMenu, baseMenuItemClasses }) {
         >
           My Classes
         </button>
+        <button
+          className={`${baseMenuItemClasses} ${
+            activeMenu === "progress" ? "bg-[#2f5962]" : "bg-transparent"
+          } min-w-33 lg:min-w-0`}
+          type="button"
+          onClick={() => onChangeMenu("progress")}
+        >
+          Update Progress
+        </button>
       </nav>
     </aside>
   );

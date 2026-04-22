@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import OverviewSection from "./components/teacher-dashboard/OverviewSection";
 import TeacherSidebar from "./components/teacher-dashboard/TeacherSidebar";
 import MyClassesSection from "./components/teacher-dashboard/MyClassesSection";
+import UpdateProgressSection from "./components/teacher-dashboard/UpdateProgressSection";
 import HODDashboard from "./components/hod-dashboard/HODDashboard";
 import {
   baseMenuItemClasses,
@@ -484,6 +485,8 @@ function TeacherDashboard() {
 
           {activeMenu === "overview" ? (
             <OverviewSection classes={classes} />
+          ) : activeMenu === "progress" ? (
+            <UpdateProgressSection myClassCards={myClassCards} />
           ) : (
             <MyClassesSection
               myClassCards={myClassCards}
