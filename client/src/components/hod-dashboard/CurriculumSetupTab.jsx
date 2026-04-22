@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { saveHodPlannerForClass } from "../../sharedPlannerStore";
 import { getHodPlannerForClass } from "../../sharedPlannerStore";
 import { getTeacherSuggestionsForClass } from "../../sharedPlannerStore";
+import { updateTeacherSuggestionStatusForClass } from "../../sharedPlannerStore";
 
 const transientPlannerCache = {
   selectedClassName: "",
@@ -75,6 +76,10 @@ function CurriculumSetupTab({ standards }) {
     useState(null);
   const [showSaveSuccess, setShowSaveSuccess] = useState(false);
   const [notificationClassName, setNotificationClassName] = useState("");
+  const [, setSuggestionStatusTick] = useState(0);
+  const [teacherSuggestionsByClass, setTeacherSuggestionsByClass] = useState(
+    {},
+  );
 
   useEffect(() => {
     if (showSaveSuccess) {
@@ -117,8 +122,44 @@ function CurriculumSetupTab({ standards }) {
     [selectedClassName, standards],
   );
 
+  const loadTeacherSuggestionsForClass = (className) => {
+    if (!className) {
+      return;
+    }
+
+    setTeacherSuggestionsByClass((prev) => {
+      if (prev[className] && Object.keys(prev[className]).length > 0) {
+        return prev;
+      }
+
+      const nextSuggestions = getTeacherSuggestionsForClass(className);
+      if (Object.keys(nextSuggestions).length === 0) {
+        return prev;
+      }
+
+      return {
+        ...prev,
+        [className]: nextSuggestions,
+      };
+    });
+  };
+
+  useEffect(() => {
+    if (activePlannerClassName) {
+      loadTeacherSuggestionsForClass(activePlannerClassName);
+    }
+  }, [activePlannerClassName]);
+
+  useEffect(() => {
+    if (notificationClassName) {
+      loadTeacherSuggestionsForClass(notificationClassName);
+    }
+  }, [notificationClassName]);
+
   const activeClassSuggestions = notificationClassName
-    ? Object.values(getTeacherSuggestionsForClass(notificationClassName)).sort(
+    ? Object.values(
+        teacherSuggestionsByClass[notificationClassName] ?? {},
+      ).sort(
         (a, b) =>
           new Date(b.createdAt || 0).getTime() -
           new Date(a.createdAt || 0).getTime(),
@@ -142,6 +183,7 @@ function CurriculumSetupTab({ standards }) {
       ...prev,
       [className]: prev[className] ?? [createInitialPlanner(className)],
     }));
+    loadTeacherSuggestionsForClass(className);
     setIsLessonPlannerOpen(true);
   };
 
@@ -450,6 +492,48 @@ function CurriculumSetupTab({ standards }) {
     const isEmpty = isSectionEmpty(section);
     const isActiveSection =
       (activeSectionIndex[activePlannerClassName] ?? 0) === sectionIndex;
+    const topicKey = normalizeTopicKey(section.topic);
+    const teacherSuggestion =
+      topicKey && activePlannerClassName
+        ? (teacherSuggestionsByClass[activePlannerClassName]?.[topicKey] ??
+          null)
+        : null;
+
+    const updateSuggestionDecision = (status) => {
+      if (
+        !teacherSuggestion ||
+        !section.topic.trim() ||
+        !activePlannerClassName
+      ) {
+        return;
+      }
+
+      updateTeacherSuggestionStatusForClass(
+        activePlannerClassName,
+        section.topic,
+        status,
+      );
+      setTeacherSuggestionsByClass((prev) => {
+        const classSuggestions = prev[activePlannerClassName] ?? {};
+
+        if (!classSuggestions[topicKey]) {
+          return prev;
+        }
+
+        return {
+          ...prev,
+          [activePlannerClassName]: {
+            ...classSuggestions,
+            [topicKey]: {
+              ...classSuggestions[topicKey],
+              status,
+              reviewedAt: new Date().toISOString(),
+            },
+          },
+        };
+      });
+      setSuggestionStatusTick((prev) => prev + 1);
+    };
 
     return (
       <div
@@ -547,6 +631,52 @@ function CurriculumSetupTab({ standards }) {
               className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 text-sm font-normal text-slate-700"
             />
           </label>
+
+          {teacherSuggestion && (
+            <div className="rounded-xl border border-blue-200 bg-blue-50/60 p-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="text-xs font-semibold uppercase tracking-wide text-blue-700">
+                  Teacher Suggestion
+                </p>
+                <span
+                  className={`rounded-full px-2.5 py-1 text-xs font-semibold ${
+                    teacherSuggestion.status === "accepted"
+                      ? "bg-emerald-100 text-emerald-700"
+                      : teacherSuggestion.status === "rejected"
+                        ? "bg-rose-100 text-rose-700"
+                        : "bg-amber-100 text-amber-700"
+                  }`}
+                >
+                  {teacherSuggestion.status === "accepted"
+                    ? "Accepted"
+                    : teacherSuggestion.status === "rejected"
+                      ? "Rejected"
+                      : "Pending"}
+                </span>
+              </div>
+
+              <p className="mt-2 rounded-lg border border-blue-100 bg-white px-3 py-2 text-sm text-slate-800">
+                {teacherSuggestion.suggestion}
+              </p>
+
+              <div className="mt-3 flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  onClick={() => updateSuggestionDecision("accepted")}
+                  className="rounded-lg bg-emerald-600 px-3 py-2 text-xs font-semibold text-white"
+                >
+                  Accept
+                </button>
+                <button
+                  type="button"
+                  onClick={() => updateSuggestionDecision("rejected")}
+                  className="rounded-lg bg-rose-600 px-3 py-2 text-xs font-semibold text-white"
+                >
+                  Reject
+                </button>
+              </div>
+            </div>
+          )}
 
           <div className="overflow-x-auto rounded-xl border border-slate-200">
             <table className="min-w-300 table-fixed border-collapse">
@@ -702,7 +832,10 @@ function CurriculumSetupTab({ standards }) {
                   <button
                     type="button"
                     aria-label={`Notifications for ${className}`}
-                    onClick={() => setNotificationClassName(className)}
+                    onClick={() => {
+                      loadTeacherSuggestionsForClass(className);
+                      setNotificationClassName(className);
+                    }}
                     className={`absolute right-3 top-3 inline-flex size-8 items-center justify-center rounded-full border ${
                       hasTeacherSuggestion
                         ? "border-blue-200 bg-blue-50 text-blue-600"

@@ -71,3 +71,26 @@ export const getTeacherSuggestionsForClass = (className) => {
 
   return clone(teacherSuggestionsByClass[classKey]);
 };
+
+export const updateTeacherSuggestionStatusForClass = (
+  className,
+  topic,
+  status,
+) => {
+  const classKey = normalizeClassName(className);
+  const topicKey = normalizeTopicKey(topic);
+
+  if (
+    !classKey ||
+    !topicKey ||
+    !teacherSuggestionsByClass[classKey]?.[topicKey]
+  ) {
+    return;
+  }
+
+  teacherSuggestionsByClass[classKey][topicKey] = {
+    ...teacherSuggestionsByClass[classKey][topicKey],
+    status,
+    reviewedAt: new Date().toISOString(),
+  };
+};
