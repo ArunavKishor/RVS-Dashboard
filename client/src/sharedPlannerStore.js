@@ -1,5 +1,6 @@
 const hodPlannerByClass = {};
 const subscribers = new Set();
+const teacherSuggestionsByClass = {};
 
 const normalizeClassName = (className = "") => {
   const text = className.trim();
@@ -13,6 +14,7 @@ const normalizeClassName = (className = "") => {
 };
 
 const clone = (value) => JSON.parse(JSON.stringify(value));
+const normalizeTopicKey = (topic = "") => topic.trim().toLowerCase();
 
 export const saveHodPlannerForClass = (className, planner) => {
   const key = normalizeClassName(className);
@@ -39,4 +41,33 @@ export const subscribeToHodPlannerUpdates = (listener) => {
   return () => {
     subscribers.delete(listener);
   };
+};
+
+export const saveTeacherSuggestionForClass = (className, topic, suggestion) => {
+  const classKey = normalizeClassName(className);
+  const topicKey = normalizeTopicKey(topic);
+  const text = suggestion?.trim();
+
+  if (!classKey || !topicKey || !text) {
+    return;
+  }
+
+  if (!teacherSuggestionsByClass[classKey]) {
+    teacherSuggestionsByClass[classKey] = {};
+  }
+
+  teacherSuggestionsByClass[classKey][topicKey] = {
+    topic,
+    suggestion: text,
+    createdAt: new Date().toISOString(),
+  };
+};
+
+export const getTeacherSuggestionsForClass = (className) => {
+  const classKey = normalizeClassName(className);
+  if (!classKey || !teacherSuggestionsByClass[classKey]) {
+    return {};
+  }
+
+  return clone(teacherSuggestionsByClass[classKey]);
 };

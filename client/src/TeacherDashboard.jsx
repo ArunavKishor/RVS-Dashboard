@@ -16,6 +16,7 @@ import {
 } from "./teacherDashboardData";
 import { getHodPlannerForClass } from "./sharedPlannerStore";
 import { subscribeToHodPlannerUpdates } from "./sharedPlannerStore";
+import { saveTeacherSuggestionForClass } from "./sharedPlannerStore";
 
 function TeacherDashboard() {
   const [role, setRole] = useState("teacher");
@@ -339,9 +340,15 @@ function TeacherDashboard() {
   };
 
   const saveSuggestion = () => {
-    if (!activeLessonPlan?.suggestions?.trim()) {
+    if (!activeLessonPlan?.suggestions?.trim() || !selectedClass) {
       return;
     }
+
+    saveTeacherSuggestionForClass(
+      selectedClass.className,
+      activeLessonPlan.topic,
+      activeLessonPlan.suggestions,
+    );
 
     setShowSuggestionSavedPopup(true);
     window.clearTimeout(suggestionTimeoutRef.current);

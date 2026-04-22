@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { saveHodPlannerForClass } from "../../sharedPlannerStore";
 import { getHodPlannerForClass } from "../../sharedPlannerStore";
+import { getTeacherSuggestionsForClass } from "../../sharedPlannerStore";
 
 const transientPlannerCache = {
   selectedClassName: "",
@@ -73,6 +74,7 @@ function CurriculumSetupTab({ standards }) {
   const [pendingDeleteSectionIndex, setPendingDeleteSectionIndex] =
     useState(null);
   const [showSaveSuccess, setShowSaveSuccess] = useState(false);
+  const [notificationClassName, setNotificationClassName] = useState("");
 
   useEffect(() => {
     if (showSaveSuccess) {
@@ -114,6 +116,14 @@ function CurriculumSetupTab({ standards }) {
       ),
     [selectedClassName, standards],
   );
+
+  const activeClassSuggestions = notificationClassName
+    ? Object.values(getTeacherSuggestionsForClass(notificationClassName)).sort(
+        (a, b) =>
+          new Date(b.createdAt || 0).getTime() -
+          new Date(a.createdAt || 0).getTime(),
+      )
+    : [];
 
   const activeLessonPlanner = activePlannerClassName
     ? lessonPlannerByClass[activePlannerClassName]?.[
@@ -677,15 +687,45 @@ function CurriculumSetupTab({ standards }) {
           <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {classNames.map((className) => {
               const isSelected = className === selectedClassName;
+              const classSuggestions = getTeacherSuggestionsForClass(className);
+              const hasTeacherSuggestion =
+                Object.keys(classSuggestions).length > 0;
               return (
                 <article
                   key={className}
-                  className={`rounded-xl border px-4 py-3 text-left transition ${
+                  className={`relative rounded-xl border px-4 py-3 text-left transition ${
                     isSelected
                       ? "border-emerald-500 bg-emerald-50 shadow-[0_8px_20px_rgba(16,185,129,0.20)]"
                       : "border-slate-200 bg-white hover:border-emerald-300"
                   }`}
                 >
+                  <button
+                    type="button"
+                    aria-label={`Notifications for ${className}`}
+                    onClick={() => setNotificationClassName(className)}
+                    className={`absolute right-3 top-3 inline-flex size-8 items-center justify-center rounded-full border ${
+                      hasTeacherSuggestion
+                        ? "border-blue-200 bg-blue-50 text-blue-600"
+                        : "border-slate-200 bg-white text-slate-600"
+                    }`}
+                  >
+                    <svg
+                      className="size-4"
+                      fill="none"
+                      stroke="currentColor"
+                      viewBox="0 0 24 24"
+                    >
+                      <path
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        strokeWidth={1.8}
+                        d="M15 17h5l-1.405-1.405A2.03 2.03 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V4a2 2 0 10-4 0v1.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"
+                      />
+                    </svg>
+                    {hasTeacherSuggestion && (
+                      <span className="absolute right-1.5 top-1.5 size-2 rounded-full bg-rose-500" />
+                    )}
+                  </button>
                   <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
                     Class Card
                   </p>
@@ -713,186 +753,59 @@ function CurriculumSetupTab({ standards }) {
             })}
           </div>
         </div>
-
-        <div className="mt-5 grid gap-4 xl:grid-cols-3">
-          {filteredStandards.map((item) => {
-            const plannerData = lessonPlannerByClass[item.className]?.[0];
-            const hasPlannerData = Boolean(
-              plannerData?.topic?.trim() ||
-              plannerData?.noOfClasses?.trim() ||
-              plannerData?.rows?.some((row) => row.keyConcept.trim()),
-            );
-            const topicOrChapter = plannerData?.topic?.trim() || "";
-            const lectures = plannerData?.noOfClasses?.trim() || "Not set";
-            const subtopics =
-              plannerData?.rows
-                ?.map((row) => row.keyConcept.trim())
-                .filter(Boolean) ?? [];
-            const displaySubtopics = subtopics;
-            const lectureText =
-              lectures === "Not set" ? "Lectures TBD" : `${lectures} lectures`;
-
-            return (
-              <article
-                key={`${item.className}-${item.subject}-${item.topic}`}
-                className="rounded-2xl border border-slate-200 bg-slate-50 p-4"
-              >
-                <p className="text-xs font-semibold uppercase tracking-wide text-[#16a34a]">
-                  {item.className} • {item.subject}
-                </p>
-                <h3 className="mt-2 text-lg font-semibold text-slate-800">
-                  {item.chapter}: {item.topic}
-                </h3>
-
-                <div className="mt-4 rounded-xl border border-emerald-200 bg-white p-3">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-emerald-700">
-                      Lesson Planner Snapshot
-                    </p>
-                    <button
-                      type="button"
-                      onClick={() => editSavedLessonPlanner(item.className)}
-                      disabled={!savedPlannerByClass[item.className]}
-                      className="rounded-md bg-sky-100 px-2.5 py-1 text-[11px] font-semibold text-sky-800 disabled:cursor-not-allowed disabled:opacity-50"
-                    >
-                      Edit This Lesson
-                    </button>
-                  </div>
-
-                  {hasPlannerData ? (
-                    <>
-                      <div className="mt-3 rounded-xl border border-slate-200 bg-slate-50 p-3">
-                        <div className="grid grid-cols-1 gap-3 md:grid-cols-[minmax(150px,180px)_1fr] md:items-start">
-                          <div className="relative rounded-xl border-2 border-sky-300 bg-sky-50 px-3 py-3">
-                            <p className="text-xs font-semibold text-slate-700">
-                              Selected Topic
-                            </p>
-                            <p className="mt-1 text-sm font-semibold text-slate-800">
-                              {topicOrChapter}
-                            </p>
-                            <span className="pointer-events-none absolute -right-3 top-1/2 hidden h-px w-3 bg-sky-400 md:block" />
-                          </div>
-
-                          <div className="relative pl-4 md:pl-7">
-                            <span className="pointer-events-none absolute bottom-3 left-0 top-3 hidden w-px bg-emerald-300 md:block" />
-                            <div className="space-y-2">
-                              {displaySubtopics.map((subtopic, index) => (
-                                <div
-                                  key={`${subtopic}-${index}`}
-                                  className="relative"
-                                >
-                                  <span className="pointer-events-none absolute -left-4 top-1/2 hidden h-px w-4 bg-emerald-300 md:block" />
-                                  <div className="rounded-lg border border-emerald-300 bg-emerald-50/80 px-3 py-2">
-                                    <p className="text-sm font-medium text-slate-800">
-                                      {subtopic}
-                                    </p>
-                                    <p className="mt-1 text-xs text-emerald-700">
-                                      {lectureText}
-                                    </p>
-                                  </div>
-                                </div>
-                              ))}
-                            </div>
-                          </div>
-                        </div>
-                      </div>
-
-                      <div className="mt-2 grid grid-cols-2 gap-2">
-                        <div className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2">
-                          <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
-                            Subtopics
-                          </p>
-                          <p className="mt-1 text-sm font-semibold text-slate-800">
-                            {displaySubtopics.length}
-                          </p>
-                        </div>
-                        <div className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2">
-                          <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
-                            No. of Lectures
-                          </p>
-                          <p className="mt-1 text-sm font-semibold text-slate-800">
-                            {lectures}
-                          </p>
-                        </div>
-                      </div>
-                    </>
-                  ) : (
-                    <p className="mt-3 rounded-lg border border-dashed border-slate-300 bg-slate-50 px-3 py-2 text-xs text-slate-500">
-                      Snapshot cleared after save. Click Edit This Lesson to
-                      reopen with saved data.
-                    </p>
-                  )}
-                </div>
-
-                <div className="mt-4 space-y-3">
-                  <div>
-                    <h4 className="text-sm font-semibold text-slate-700">
-                      Learning Outcomes
-                    </h4>
-                    <div className="mt-2 space-y-2">
-                      {item.learningOutcomes.map((outcome) => (
-                        <div
-                          key={outcome}
-                          className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700"
-                        >
-                          {outcome}
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-
-                  <div>
-                    <h4 className="text-sm font-semibold text-slate-700">
-                      Assessment Criteria
-                    </h4>
-                    <div className="mt-2 space-y-2">
-                      {item.assessmentCriteria.map((criterion) => (
-                        <div
-                          key={criterion}
-                          className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700"
-                        >
-                          {criterion}
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-
-                  <div>
-                    <h4 className="text-sm font-semibold text-slate-700">
-                      Reference Material
-                    </h4>
-                    <div className="mt-2 space-y-2">
-                      {item.references.map((reference) => (
-                        <div
-                          key={reference}
-                          className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700"
-                        >
-                          {reference}
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-
-                  <div className="flex flex-wrap gap-2 pt-1">
-                    <button
-                      type="button"
-                      className="rounded-lg bg-[#183f46] px-3 py-2 text-xs font-semibold text-white"
-                    >
-                      Suggest Change
-                    </button>
-                    <button
-                      type="button"
-                      className="rounded-lg bg-slate-200 px-3 py-2 text-xs font-semibold text-slate-700"
-                    >
-                      View / Download
-                    </button>
-                  </div>
-                </div>
-              </article>
-            );
-          })}
-        </div>
       </div>
+
+      {notificationClassName && (
+        <div
+          className="fixed inset-0 z-70 flex items-center justify-center bg-slate-900/40 p-4"
+          onClick={() => setNotificationClassName("")}
+        >
+          <section
+            className="w-full max-w-lg rounded-2xl bg-white p-5 shadow-[0_20px_50px_rgba(15,23,42,0.35)]"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <div className="flex items-center justify-between gap-3">
+              <h4 className="text-lg font-semibold text-slate-800">
+                Notifications - {notificationClassName}
+              </h4>
+              <button
+                type="button"
+                onClick={() => setNotificationClassName("")}
+                className="rounded-lg bg-slate-100 px-3 py-1.5 text-xs font-semibold text-slate-700"
+              >
+                Close
+              </button>
+            </div>
+
+            <div className="mt-4 space-y-3">
+              {activeClassSuggestions.length === 0 ? (
+                <p className="rounded-lg border border-dashed border-slate-300 bg-slate-50 px-3 py-2 text-sm text-slate-600">
+                  No notifications for this class.
+                </p>
+              ) : (
+                activeClassSuggestions.map((item, index) => (
+                  <article
+                    key={`${item.topic}-${index}`}
+                    className="rounded-xl border border-blue-100 bg-blue-50/60 p-3"
+                  >
+                    <p className="text-xs font-semibold uppercase tracking-wide text-blue-700">
+                      {item.topic || "General"}
+                    </p>
+                    <p className="mt-1 text-sm text-slate-800">
+                      {item.suggestion}
+                    </p>
+                    {item.createdAt && (
+                      <p className="mt-2 text-xs text-slate-500">
+                        {new Date(item.createdAt).toLocaleString()}
+                      </p>
+                    )}
+                  </article>
+                ))
+              )}
+            </div>
+          </section>
+        </div>
+      )}
 
       {isLessonPlannerOpen && activeLessonPlanner && (
         <div
