@@ -27,6 +27,7 @@ function MyClassesSection({
   onRemoveLessonPlanRow,
   onSaveLessonPlanRow,
   onSaveSuggestion,
+  onOpenAttendanceModal,
 }) {
   return (
     <section className="mt-6" aria-label="My class cards">
@@ -49,31 +50,40 @@ function MyClassesSection({
             <p className="mt-1 text-sm font-medium text-slate-700">
               Total Covered: {item.covered}%
             </p>
-            <div className="mt-4 flex items-center justify-between gap-3">
+            <div className="mt-4 flex flex-col gap-3">
               <div className="flex flex-wrap gap-2">
                 <button
                   type="button"
                   onClick={() => onOpenPlanner(item)}
-                  className="rounded-lg bg-emerald-600 px-3 py-2 text-xs font-semibold text-white"
+                  className="rounded-lg bg-emerald-600 px-3 py-2 text-xs font-semibold text-white hover:bg-emerald-700"
                 >
                   Yearly Planner
                 </button>
+                <button
+                  type="button"
+                  onClick={() => onOpenAttendanceModal(item)}
+                  className="rounded-lg bg-blue-600 px-3 py-2 text-xs font-semibold text-white hover:bg-blue-700"
+                >
+                  Take Attendance
+                </button>
               </div>
-              <span
-                className={`rounded-full px-2.5 py-1 text-xs font-semibold ${
-                  curriculumByClass[item.id]?.status === "approved"
-                    ? "bg-emerald-100 text-emerald-700"
+              <div className="flex items-center justify-end">
+                <span
+                  className={`rounded-full px-2.5 py-1 text-xs font-semibold ${
+                    curriculumByClass[item.id]?.status === "approved"
+                      ? "bg-emerald-100 text-emerald-700"
+                      : curriculumByClass[item.id]?.status === "pending"
+                        ? "bg-amber-100 text-amber-700"
+                        : "bg-slate-100 text-slate-600"
+                  }`}
+                >
+                  {curriculumByClass[item.id]?.status === "approved"
+                    ? "Approved"
                     : curriculumByClass[item.id]?.status === "pending"
-                      ? "bg-amber-100 text-amber-700"
-                      : "bg-slate-100 text-slate-600"
-                }`}
-              >
-                {curriculumByClass[item.id]?.status === "approved"
-                  ? "Approved"
-                  : curriculumByClass[item.id]?.status === "pending"
-                    ? "Pending Approval"
-                    : "Draft Not Submitted"}
-              </span>
+                      ? "Pending Approval"
+                      : "Draft Not Submitted"}
+                </span>
+              </div>
             </div>
           </article>
         ))}

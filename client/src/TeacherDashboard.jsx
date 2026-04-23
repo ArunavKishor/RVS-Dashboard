@@ -4,6 +4,9 @@ import OverviewSection from "./components/teacher-dashboard/OverviewSection";
 import TeacherSidebar from "./components/teacher-dashboard/TeacherSidebar";
 import MyClassesSection from "./components/teacher-dashboard/MyClassesSection";
 import UpdateProgressSection from "./components/teacher-dashboard/UpdateProgressSection";
+import AssignmentManagementSection from "./components/teacher-dashboard/AssignmentManagementSection";
+import AssignmentModal from "./components/teacher-dashboard/AssignmentModal";
+import AttendanceModal from "./components/teacher-dashboard/AttendanceModal";
 import HODDashboard from "./components/hod-dashboard/HODDashboard";
 import {
   baseMenuItemClasses,
@@ -32,6 +35,10 @@ function TeacherDashboard() {
   const [savedRowKey, setSavedRowKey] = useState("");
   const [showSuggestionSavedPopup, setShowSuggestionSavedPopup] =
     useState(false);
+  const [isAssignmentModalOpen, setIsAssignmentModalOpen] = useState(false);
+  const [selectedAssignmentClass, setSelectedAssignmentClass] = useState(null);
+  const [isAttendanceModalOpen, setIsAttendanceModalOpen] = useState(false);
+  const [selectedAttendanceClass, setSelectedAttendanceClass] = useState(null);
   const suggestionTimeoutRef = useRef(null);
 
   const extractTopics = (plannerRecord) => {
@@ -449,7 +456,7 @@ function TeacherDashboard() {
     <HODDashboard onChangeRole={setRole} />
   ) : (
     <div className="min-h-screen bg-[radial-gradient(circle_at_20%_10%,#fbe8d8_0%,transparent_35%),radial-gradient(circle_at_92%_88%,#d9eef6_0%,transparent_32%),#f4efe7] text-slate-800">
-      <div className="grid min-h-screen grid-cols-1 lg:grid-cols-[260px_1fr]">
+      <div className="grid min-h-screen grid-cols-1 lg:grid-cols-[325px_1fr]">
         <TeacherSidebar
           activeMenu={activeMenu}
           onChangeMenu={setActiveMenu}
@@ -485,8 +492,19 @@ function TeacherDashboard() {
 
           {activeMenu === "overview" ? (
             <OverviewSection classes={classes} />
+          ) : activeMenu === "assignments" ? (
+            <AssignmentManagementSection
+              myClassCards={myClassCards}
+              onOpenAssignmentModal={(classItem) => {
+                setSelectedAssignmentClass(classItem);
+                setIsAssignmentModalOpen(true);
+              }}
+            />
           ) : activeMenu === "progress" ? (
-            <UpdateProgressSection myClassCards={myClassCards} />
+            <UpdateProgressSection
+              myClassCards={myClassCards}
+              curriculumByClass={curriculumByClass}
+            />
           ) : (
             <MyClassesSection
               myClassCards={myClassCards}
@@ -515,10 +533,48 @@ function TeacherDashboard() {
               onRemoveLessonPlanRow={removeLessonPlanRow}
               onSaveLessonPlanRow={saveLessonPlanRow}
               onSaveSuggestion={saveSuggestion}
+              onOpenAttendanceModal={(classItem) => {
+                setSelectedAttendanceClass(classItem);
+                setIsAttendanceModalOpen(true);
+              }}
             />
           )}
         </main>
       </div>
+
+      <AssignmentModal
+        isOpen={isAssignmentModalOpen}
+        selectedClass={selectedAssignmentClass}
+        onClose={() => {
+          setIsAssignmentModalOpen(false);
+          setSelectedAssignmentClass(null);
+        }}
+        onSave={(assignmentData) => {
+          console.log("Assignment saved:", assignmentData);
+          setShowSuggestionSavedPopup(true);
+          window.clearTimeout(suggestionTimeoutRef.current);
+          suggestionTimeoutRef.current = window.setTimeout(() => {
+            setShowSuggestionSavedPopup(false);
+          }, 2500);
+        }}
+      />
+
+      <AttendanceModal
+        isOpen={isAttendanceModalOpen}
+        selectedClass={selectedAttendanceClass}
+        onClose={() => {
+          setIsAttendanceModalOpen(false);
+          setSelectedAttendanceClass(null);
+        }}
+        onSubmit={(attendanceData) => {
+          console.log("Attendance submitted:", attendanceData);
+          setShowSuggestionSavedPopup(true);
+          window.clearTimeout(suggestionTimeoutRef.current);
+          suggestionTimeoutRef.current = window.setTimeout(() => {
+            setShowSuggestionSavedPopup(false);
+          }, 2500);
+        }}
+      />
 
       {showSuggestionSavedPopup && (
         <div className="fixed inset-0 z-80 flex items-center justify-center bg-slate-950/45 px-4 backdrop-blur-sm">

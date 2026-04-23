@@ -1,6 +1,18 @@
 function TeacherSidebar({ activeMenu, onChangeMenu, baseMenuItemClasses }) {
+  const openLmsPortal = () => {
+    window.open(
+      "https://learn.ricr.in/login/index.php",
+      "_blank",
+      "noopener,noreferrer",
+    );
+  };
+
+  const logoutUser = () => {
+    window.location.assign("https://learn.ricr.in/login/index.php");
+  };
+
   return (
-    <aside className="bg-linear-to-b from-[#12343b] to-[#0d272d] px-4 py-6 text-slate-100 lg:px-5 lg:py-7">
+    <aside className="flex min-h-screen flex-col bg-linear-to-b from-[#12343b] to-[#0d272d] px-4 py-6 text-slate-100 lg:sticky lg:top-0 lg:h-screen lg:w-81.25 lg:self-start lg:overflow-hidden lg:px-5 lg:py-7">
       <div className="flex items-center gap-3 px-2 py-2">
         <span
           aria-hidden="true"
@@ -11,7 +23,7 @@ function TeacherSidebar({ activeMenu, onChangeMenu, baseMenuItemClasses }) {
 
       <nav
         aria-label="Main navigation"
-        className="mt-6 flex gap-2 overflow-x-auto pb-1 lg:mt-8 lg:flex-col lg:gap-2"
+        className="mt-6 flex flex-col gap-2 lg:mt-8"
       >
         <button
           className={`${baseMenuItemClasses} ${
@@ -40,7 +52,33 @@ function TeacherSidebar({ activeMenu, onChangeMenu, baseMenuItemClasses }) {
         >
           Update Progress
         </button>
+        <button
+          className={`${baseMenuItemClasses} ${
+            activeMenu === "assignments" ? "bg-[#2f5962]" : "bg-transparent"
+          } min-w-33 lg:min-w-0`}
+          type="button"
+          onClick={() => onChangeMenu("assignments")}
+        >
+          Assignment management
+        </button>
+        <button
+          className={`${baseMenuItemClasses} bg-transparent min-w-33 lg:min-w-0`}
+          type="button"
+          onClick={openLmsPortal}
+        >
+          LMS
+        </button>
       </nav>
+
+      <div className="mt-auto pt-6">
+        <button
+          type="button"
+          onClick={logoutUser}
+          className={`${baseMenuItemClasses} w-full bg-transparent text-rose-100 hover:bg-rose-500/20`}
+        >
+          Logout
+        </button>
+      </div>
     </aside>
   );
 }

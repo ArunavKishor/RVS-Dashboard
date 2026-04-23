@@ -1,1 +1,18 @@
 @import "tailwindcss";
+
+.no-native-date-picker {
+  appearance: none;
+  -webkit-appearance: none;
+}
+
+.no-native-date-picker::-webkit-calendar-picker-indicator {
+  display: none;
+}
+
+.no-native-date-picker::-webkit-inner-spin-button {
+  display: none;
+}
+
+.no-native-date-picker::-webkit-clear-button {
+  display: none;
+}

@@ -34,7 +34,7 @@ function CurriculumSetupTab({ standards }) {
     activity: "",
     assessmentCriteria: "",
   });
-
+ 
   const createInitialPlanner = (className) => ({
     topic: "",
     term: "Unit Test 1",
