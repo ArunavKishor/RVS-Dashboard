@@ -51,7 +51,9 @@ function UpdateProgressSection({ myClassCards }) {
               <h4 className="text-lg font-semibold text-slate-800">
                 {item.className}
               </h4>
-              <p className="mt-1 text-sm text-slate-600">Subject: {item.subject}</p>
+              <p className="mt-1 text-sm text-slate-600">
+                Subject: {item.subject}
+              </p>
 
               <div className="mt-4">
                 <div className="flex items-center justify-between text-sm font-medium text-slate-700">
@@ -64,15 +66,10 @@ function UpdateProgressSection({ myClassCards }) {
                   max="100"
                   step="1"
                   value={value}
-                  onChange={(event) => updateProgress(item.id, event.target.value)}
+                  onChange={(event) =>
+                    updateProgress(item.id, event.target.value)
+                  }
                   className="mt-2 w-full accent-emerald-600"
-                />
-              </div>
-
-              <div className="mt-4 h-2.5 overflow-hidden rounded-full bg-slate-100">
-                <div
-                  className="h-full rounded-full bg-emerald-500 transition-all"
-                  style={{ width: `${value}%` }}
                 />
               </div>
             </article>
