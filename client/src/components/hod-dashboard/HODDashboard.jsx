@@ -4,6 +4,7 @@ import AcademicConfigurationTab from "./AcademicConfigurationTab";
 import ApprovalsTab from "./ApprovalsTab";
 import CurriculumSetupTab from "./CurriculumSetupTab";
 import HODSidebar from "./HODSidebar";
+import TaskManagementTab from "./TaskManagementTab";
 import TeacherPreviewTab from "./TeacherPreviewTab";
 import {
   hodAcademicConfig,
@@ -14,6 +15,10 @@ import {
 
 function HODDashboard({ onChangeRole }) {
   const [activeTab, setActiveTab] = useState("curriculum");
+  const classNames = [...new Set(hodStandards.map((item) => item.className))];
+  const teacherNames = [
+    ...new Set(hodApprovals.map((item) => item.teacher).filter(Boolean)),
+  ];
 
   return (
     <div className="min-h-screen bg-[radial-gradient(circle_at_15%_10%,#dcfce7_0%,transparent_34%),radial-gradient(circle_at_90%_90%,#dbeafe_0%,transparent_32%),#eff6ff] text-slate-800">
@@ -59,6 +64,12 @@ function HODDashboard({ onChangeRole }) {
             )}
             {activeTab === "approvals" && (
               <ApprovalsTab approvals={hodApprovals} />
+            )}
+            {activeTab === "task-management" && (
+              <TaskManagementTab
+                classNames={classNames}
+                teacherNames={teacherNames}
+              />
             )}
             {activeTab === "preview" && <TeacherPreviewTab />}
           </div>

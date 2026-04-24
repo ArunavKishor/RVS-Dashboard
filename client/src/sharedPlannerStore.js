@@ -1,6 +1,8 @@
 const hodPlannerByClass = {};
 const subscribers = new Set();
 const teacherSuggestionsByClass = {};
+const assignedTasks = [];
+const assignedTaskSubscribers = new Set();
 
 const normalizeClassName = (className = "") => {
   const text = className.trim();
@@ -15,6 +17,8 @@ const normalizeClassName = (className = "") => {
 
 const clone = (value) => JSON.parse(JSON.stringify(value));
 const normalizeTopicKey = (topic = "") => topic.trim().toLowerCase();
+const normalizeTeacherName = (teacherName = "") =>
+  teacherName.trim().toLowerCase();
 
 export const saveHodPlannerForClass = (className, planner) => {
   const key = normalizeClassName(className);
@@ -92,5 +96,57 @@ export const updateTeacherSuggestionStatusForClass = (
     ...teacherSuggestionsByClass[classKey][topicKey],
     status,
     reviewedAt: new Date().toISOString(),
+  };
+};
+
+export const saveAssignedTask = (task) => {
+  if (!task?.teacherName || !task?.title) {
+    return;
+  }
+
+  assignedTasks.unshift(clone(task));
+  assignedTaskSubscribers.forEach((listener) => listener(clone(assignedTasks)));
+};
+
+export const updateAssignedTask = (taskId, updates) => {
+  if (!taskId || !updates) {
+    return;
+  }
+
+  const taskIndex = assignedTasks.findIndex((task) => task.id === taskId);
+  if (taskIndex === -1) {
+    return;
+  }
+
+  assignedTasks[taskIndex] = {
+    ...assignedTasks[taskIndex],
+    ...clone(updates),
+  };
+
+  assignedTaskSubscribers.forEach((listener) => listener(clone(assignedTasks)));
+};
+
+export const getAllAssignedTasks = () => clone(assignedTasks);
+
+export const getAssignedTasksForTeacher = (teacherName) => {
+  const normalizedTeacherName = normalizeTeacherName(teacherName);
+
+  if (!normalizedTeacherName) {
+    return [];
+  }
+
+  return clone(
+    assignedTasks.filter(
+      (task) =>
+        normalizeTeacherName(task.teacherName) === normalizedTeacherName,
+    ),
+  );
+};
+
+export const subscribeToAssignedTaskUpdates = (listener) => {
+  assignedTaskSubscribers.add(listener);
+
+  return () => {
+    assignedTaskSubscribers.delete(listener);
   };
 };

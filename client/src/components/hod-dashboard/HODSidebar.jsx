@@ -3,6 +3,7 @@ function HODSidebar({ activeTab, onChangeTab, onChangeRole }) {
     { id: "curriculum", label: "Curriculum Setup" },
     { id: "academic", label: "Academic Configuration" },
     { id: "approvals", label: "Approvals" },
+    { id: "task-management", label: "Task management" },
     { id: "preview", label: "Teacher Preview" },
   ];
 

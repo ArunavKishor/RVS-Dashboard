@@ -62,6 +62,15 @@ function TeacherSidebar({ activeMenu, onChangeMenu, baseMenuItemClasses }) {
           Assignment management
         </button>
         <button
+          className={`${baseMenuItemClasses} ${
+            activeMenu === "assignedTasks" ? "bg-[#2f5962]" : "bg-transparent"
+          } min-w-33 lg:min-w-0`}
+          type="button"
+          onClick={() => onChangeMenu("assignedTasks")}
+        >
+          Assigned tasks
+        </button>
+        <button
           className={`${baseMenuItemClasses} bg-transparent min-w-33 lg:min-w-0`}
           type="button"
           onClick={openLmsPortal}

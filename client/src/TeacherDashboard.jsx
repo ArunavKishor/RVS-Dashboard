@@ -5,6 +5,7 @@ import TeacherSidebar from "./components/teacher-dashboard/TeacherSidebar";
 import MyClassesSection from "./components/teacher-dashboard/MyClassesSection";
 import UpdateProgressSection from "./components/teacher-dashboard/UpdateProgressSection";
 import AssignmentManagementSection from "./components/teacher-dashboard/AssignmentManagementSection";
+import AssignedTasksSection from "./components/teacher-dashboard/AssignedTasksSection";
 import AssignmentModal from "./components/teacher-dashboard/AssignmentModal";
 import AttendanceModal from "./components/teacher-dashboard/AttendanceModal";
 import HODDashboard from "./components/hod-dashboard/HODDashboard";
@@ -23,6 +24,7 @@ import { subscribeToHodPlannerUpdates } from "./sharedPlannerStore";
 import { saveTeacherSuggestionForClass } from "./sharedPlannerStore";
 
 function TeacherDashboard() {
+  const currentTeacherName = "Ms. Johnson";
   const [role, setRole] = useState("teacher");
   const [activeMenu, setActiveMenu] = useState("overview");
   const [selectedClassId, setSelectedClassId] = useState(null);
@@ -471,7 +473,7 @@ function TeacherDashboard() {
                   Teacher Dashboard
                 </p>
                 <h2 className="mt-2 text-2xl font-bold tracking-tight sm:text-3xl">
-                  Welcome back, Ms. Johnson
+                  Welcome back, {currentTeacherName}
                 </h2>
                 <p className="mt-2 max-w-3xl text-sm leading-7 text-slate-600 sm:text-base">
                   Here is your class performance snapshot for today. Stay on top
@@ -492,6 +494,8 @@ function TeacherDashboard() {
 
           {activeMenu === "overview" ? (
             <OverviewSection classes={classes} />
+          ) : activeMenu === "assignedTasks" ? (
+            <AssignedTasksSection teacherName={currentTeacherName} />
           ) : activeMenu === "assignments" ? (
             <AssignmentManagementSection
               myClassCards={myClassCards}
