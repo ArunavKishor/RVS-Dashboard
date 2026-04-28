@@ -1,18 +1,11 @@
 import { useState } from "react";
 
-import AcademicConfigurationTab from "./AcademicConfigurationTab";
 import ApprovalsTab from "./ApprovalsTab";
 import CurriculumSetupTab from "./CurriculumSetupTab";
 import HODSidebar from "./HODSidebar";
 import TaskManagementTab from "./TaskManagementTab";
-import TeacherPreviewTab from "./TeacherPreviewTab";
 import { getTeacherSuggestionsForClass } from "../../sharedPlannerStore";
-import {
-  hodAcademicConfig,
-  hodApprovals,
-  hodSubject,
-  hodStandards,
-} from "../../hodDashboardData";
+import { hodApprovals, hodSubject, hodStandards } from "../../hodDashboardData";
 
 function HODDashboard({ onChangeRole }) {
   const [activeTab, setActiveTab] = useState("curriculum");
@@ -40,7 +33,18 @@ function HODDashboard({ onChangeRole }) {
   });
 
   const hasApprovalAlert =
-    hasPendingCurriculumApproval || hasPendingSuggestionApproval;
+    hasPendingCurriculumApproval ||
+    hasPendingSuggestionApproval ||
+    (function () {
+      try {
+        const raw = localStorage.getItem("teacherLeaves_v1");
+        if (!raw) return false;
+        const parsed = JSON.parse(raw);
+        return parsed.some((l) => isPendingOrNewStatus(l.status));
+      } catch (e) {
+        return false;
+      }
+    })();
 
   return (
     <div className="min-h-screen bg-[radial-gradient(circle_at_15%_10%,#dcfce7_0%,transparent_34%),radial-gradient(circle_at_90%_90%,#dbeafe_0%,transparent_32%),#eff6ff] text-slate-800">
@@ -82,13 +86,17 @@ function HODDashboard({ onChangeRole }) {
             {activeTab === "curriculum" && (
               <CurriculumSetupTab standards={hodStandards} />
             )}
-            {activeTab === "academic" && (
-              <AcademicConfigurationTab items={hodAcademicConfig} />
-            )}
             {activeTab === "approvals" && (
               <ApprovalsTab
                 approvals={hodApprovals}
                 onNavigateToTab={setActiveTab}
+              />
+            )}
+            {activeTab === "leave-approvals" && (
+              <ApprovalsTab
+                approvals={hodApprovals}
+                onNavigateToTab={setActiveTab}
+                onlySection="leaves"
               />
             )}
             {activeTab === "task-management" && (
@@ -97,7 +105,6 @@ function HODDashboard({ onChangeRole }) {
                 teacherNames={teacherNames}
               />
             )}
-            {activeTab === "preview" && <TeacherPreviewTab />}
           </div>
         </main>
       </div>

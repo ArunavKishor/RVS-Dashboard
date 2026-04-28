@@ -1,11 +1,11 @@
-import { useMemo } from "react";
+import { useMemo, useState, useEffect } from "react";
 import {
   getAllAssignedTasks,
   getTeacherSuggestionsForClass,
 } from "../../sharedPlannerStore";
 import { hodStandards } from "../../hodDashboardData";
 
-function ApprovalsTab({ approvals, onNavigateToTab }) {
+function ApprovalsTab({ approvals, onNavigateToTab, onlySection = null }) {
   const assignedTasks = getAllAssignedTasks();
 
   const lessonPlanSuggestions = useMemo(() => {
@@ -95,7 +95,159 @@ function ApprovalsTab({ approvals, onNavigateToTab }) {
     [approvals],
   );
 
+  const [leaveItems, setLeaveItems] = useState([]);
+
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem("teacherLeaves_v1");
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        const leavesLeftRaw = (() => {
+          try {
+            const v = localStorage.getItem("teacherLeavesLeft");
+            return v ? JSON.parse(v) : {};
+          } catch (e) {
+            return {};
+          }
+        })();
+
+        const mapped = parsed.map((lv) => ({
+          id: lv.id,
+          className: "-",
+          subject: "Leave",
+          teacher: lv.teacher || "Teacher",
+          topic: lv.isHalfDay
+            ? `Half day (${lv.from})`
+            : `Leave (${lv.from} → ${lv.to})`,
+          detail: lv.reason || "(no reason provided)",
+          status: lv.status || "Pending",
+          destinationTab: null,
+          badge: "Leave",
+          // keep raw data reference for approve calculations
+          _raw: lv,
+          leavesLeft: leavesLeftRaw[lv.teacher] ?? 12,
+        }));
+
+        setLeaveItems(mapped);
+      } else {
+        setLeaveItems([]);
+      }
+    } catch (e) {
+      console.error("Failed to load leave items", e);
+      setLeaveItems([]);
+    }
+  }, []);
+
+  const persistLeaves = (updated) => {
+    try {
+      // updated may be either raw leave array or mapped items array
+      // normalize to raw leaves before persisting, merging any status changes
+      const raw = updated.map((it) => {
+        if (it._raw) {
+          return {
+            ...it._raw,
+            status: it.status ?? it._raw.status,
+            approvedAt: it.approvedAt ?? it._raw.approvedAt,
+            rejectedAt: it.rejectedAt ?? it._raw.rejectedAt,
+          };
+        }
+        return it;
+      });
+
+      localStorage.setItem("teacherLeaves_v1", JSON.stringify(raw));
+
+      // re-map for UI
+      const mapped = raw.map((lv) => ({
+        id: lv.id,
+        className: "-",
+        subject: "Leave",
+        teacher: lv.teacher || "Teacher",
+        topic: lv.isHalfDay
+          ? `Half day (${lv.from})`
+          : `Leave (${lv.from} → ${lv.to})`,
+        detail: lv.reason || "(no reason provided)",
+        status: lv.status || "Pending",
+        destinationTab: null,
+        badge: "Leave",
+        _raw: lv,
+      }));
+
+      setLeaveItems(mapped);
+    } catch (e) {
+      console.error("Failed to persist leave items", e);
+    }
+  };
+
+  const approveLeave = (id) => {
+    try {
+      // update the raw leaves and persist
+      const raw = leaveItems.map((it) => (it._raw ? it._raw : it));
+      const updatedRaw = raw.map((lv) =>
+        lv.id === id
+          ? { ...lv, status: "Approved", approvedAt: Date.now() }
+          : lv,
+      );
+      persistLeaves(updatedRaw);
+
+      // find approved raw leave to calculate days
+      const approved = updatedRaw.find((l) => l.id === id);
+      if (approved) {
+        let daysRequested = 1;
+        if (approved.isHalfDay) daysRequested = 0.5;
+        else {
+          const d1 = new Date(approved.from);
+          const d2 = new Date(approved.to);
+          const diff = Math.round((d2 - d1) / (1000 * 60 * 60 * 24));
+          daysRequested = diff + 1;
+        }
+
+        try {
+          const rawMap = (() => {
+            try {
+              const v = localStorage.getItem("teacherLeavesLeft");
+              return v ? JSON.parse(v) : {};
+            } catch (e) {
+              return {};
+            }
+          })();
+
+          const prevLeft = rawMap[approved.teacher] ?? 12;
+          const newLeft = Math.max(
+            0,
+            Math.round((prevLeft - daysRequested) * 10) / 10,
+          );
+          rawMap[approved.teacher] = newLeft;
+          localStorage.setItem("teacherLeavesLeft", JSON.stringify(rawMap));
+        } catch (e) {
+          console.error("Failed to update teacherLeavesLeft", e);
+        }
+      }
+    } catch (e) {
+      console.error("Failed to approve leave", e);
+    }
+  };
+
+  const rejectLeave = (id) => {
+    try {
+      const updated = leaveItems.map((lv) =>
+        lv.id === id
+          ? { ...lv, status: "Rejected", rejectedAt: Date.now() }
+          : lv,
+      );
+      persistLeaves(updated);
+    } catch (e) {
+      console.error("Failed to reject leave", e);
+    }
+  };
+
   const sections = [
+    {
+      key: "leaves",
+      title: "Leave approvals",
+      description: "Pending teacher leave applications for HOD review.",
+      items: leaveItems,
+      emptyText: "No leave applications available.",
+    },
     {
       key: "curriculum",
       title: "Curriculum standards approvals",
@@ -153,7 +305,10 @@ function ApprovalsTab({ approvals, onNavigateToTab }) {
         </p>
 
         <div className="mt-5 space-y-5">
-          {sections.map((section) => (
+          {(onlySection && sections.find((s) => s.key === onlySection)
+            ? sections.filter((s) => s.key === onlySection)
+            : sections
+          ).map((section) => (
             <article
               key={section.key}
               className="rounded-2xl border border-slate-200 bg-slate-50 p-4"
@@ -219,21 +374,98 @@ function ApprovalsTab({ approvals, onNavigateToTab }) {
                               {item.topic}
                             </button>
                           </p>
+
                           <p className="mt-1 max-w-4xl text-sm leading-6 text-slate-600">
                             {item.detail}
                           </p>
+
+                          {item.badge === "Leave" && item._raw && (
+                            <div className="mt-2 text-sm text-slate-600">
+                              <div>
+                                Applied by:{" "}
+                                <span className="font-medium">
+                                  {item.teacher}
+                                </span>
+                              </div>
+                              <div>
+                                Applied at:{" "}
+                                <span className="font-medium">
+                                  {item._raw.appliedAt
+                                    ? new Date(
+                                        item._raw.appliedAt,
+                                      ).toLocaleString()
+                                    : "-"}
+                                </span>
+                              </div>
+                              <div>
+                                Leaves left:{" "}
+                                <span className="font-semibold">
+                                  {item.leavesLeft}
+                                </span>
+                              </div>
+
+                              {item._raw.attachments?.length > 0 && (
+                                <details className="mt-2 text-sm">
+                                  <summary className="cursor-pointer text-slate-600">
+                                    View attachments (
+                                    {item._raw.attachments.length})
+                                  </summary>
+                                  <ul className="mt-2 space-y-1 text-xs">
+                                    {item._raw.attachments.map((a, idx) => (
+                                      <li key={idx}>
+                                        <a
+                                          href={a.data}
+                                          target="_blank"
+                                          rel="noreferrer noopener"
+                                          className="text-emerald-700"
+                                        >
+                                          {a.name}
+                                        </a>
+                                      </li>
+                                    ))}
+                                  </ul>
+                                </details>
+                              )}
+                            </div>
+                          )}
                         </div>
 
-                        <button
-                          type="button"
-                          onClick={() => handleOpenTarget(item.destinationTab)}
-                          className="rounded-lg bg-slate-900 px-3 py-2 text-xs font-semibold text-white transition hover:bg-slate-700"
-                        >
-                          Open{" "}
-                          {item.destinationTab === "task-management"
-                            ? "Task Management"
-                            : "Curriculum"}
-                        </button>
+                        {item.badge === "Leave" ? (
+                          <div className="flex gap-2">
+                            {item.status !== "Approved" && (
+                              <button
+                                type="button"
+                                onClick={() => approveLeave(item.id)}
+                                className="rounded-lg bg-emerald-600 px-3 py-2 text-xs font-semibold text-white"
+                              >
+                                Approve
+                              </button>
+                            )}
+
+                            {item.status !== "Rejected" && (
+                              <button
+                                type="button"
+                                onClick={() => rejectLeave(item.id)}
+                                className="rounded-lg bg-rose-600 px-3 py-2 text-xs font-semibold text-white"
+                              >
+                                Reject
+                              </button>
+                            )}
+                          </div>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              handleOpenTarget(item.destinationTab)
+                            }
+                            className="rounded-lg bg-slate-900 px-3 py-2 text-xs font-semibold text-white transition hover:bg-slate-700"
+                          >
+                            Open{" "}
+                            {item.destinationTab === "task-management"
+                              ? "Task Management"
+                              : "Curriculum"}
+                          </button>
+                        )}
                       </div>
                     </article>
                   ))}

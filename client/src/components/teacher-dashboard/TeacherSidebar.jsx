@@ -12,7 +12,7 @@ function TeacherSidebar({ activeMenu, onChangeMenu, baseMenuItemClasses }) {
   };
 
   return (
-    <aside className="flex min-h-screen flex-col bg-linear-to-b from-[#12343b] to-[#0d272d] px-4 py-6 text-slate-100 lg:sticky lg:top-0 lg:h-screen lg:w-81.25 lg:self-start lg:overflow-hidden lg:px-5 lg:py-7">
+    <aside className="flex min-h-screen flex-col bg-linear-to-b from-[#0b4da1] to-[#05263f] px-4 py-6 text-slate-100 lg:sticky lg:top-0 lg:h-screen lg:w-81.25 lg:self-start lg:overflow-hidden lg:px-5 lg:py-7">
       <div className="flex items-center gap-3 px-2 py-2">
         <span
           aria-hidden="true"
@@ -52,15 +52,7 @@ function TeacherSidebar({ activeMenu, onChangeMenu, baseMenuItemClasses }) {
         >
           Update Progress
         </button>
-        <button
-          className={`${baseMenuItemClasses} ${
-            activeMenu === "assignments" ? "bg-[#2f5962]" : "bg-transparent"
-          } min-w-33 lg:min-w-0`}
-          type="button"
-          onClick={() => onChangeMenu("assignments")}
-        >
-          Assignment management
-        </button>
+
         <button
           className={`${baseMenuItemClasses} ${
             activeMenu === "assignedTasks" ? "bg-[#2f5962]" : "bg-transparent"
@@ -69,6 +61,13 @@ function TeacherSidebar({ activeMenu, onChangeMenu, baseMenuItemClasses }) {
           onClick={() => onChangeMenu("assignedTasks")}
         >
           Assigned tasks
+        </button>
+        <button
+          className={`${baseMenuItemClasses} bg-transparent min-w-33 lg:min-w-0`}
+          type="button"
+          onClick={() => onChangeMenu("leaveManagement")}
+        >
+          Leave Management
         </button>
         <button
           className={`${baseMenuItemClasses} bg-transparent min-w-33 lg:min-w-0`}

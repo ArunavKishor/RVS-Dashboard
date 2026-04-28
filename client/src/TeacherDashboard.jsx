@@ -4,8 +4,8 @@ import OverviewSection from "./components/teacher-dashboard/OverviewSection";
 import TeacherSidebar from "./components/teacher-dashboard/TeacherSidebar";
 import MyClassesSection from "./components/teacher-dashboard/MyClassesSection";
 import UpdateProgressSection from "./components/teacher-dashboard/UpdateProgressSection";
-import AssignmentManagementSection from "./components/teacher-dashboard/AssignmentManagementSection";
 import AssignedTasksSection from "./components/teacher-dashboard/AssignedTasksSection";
+import LeaveManagementSection from "./components/teacher-dashboard/LeaveManagementSection";
 import AssignmentModal from "./components/teacher-dashboard/AssignmentModal";
 import AttendanceModal from "./components/teacher-dashboard/AttendanceModal";
 import HODDashboard from "./components/hod-dashboard/HODDashboard";
@@ -562,16 +562,10 @@ function TeacherDashboard() {
 
           {activeMenu === "overview" ? (
             <OverviewSection classes={classes} />
+          ) : activeMenu === "leaveManagement" ? (
+            <LeaveManagementSection teacherName={currentTeacherName} />
           ) : activeMenu === "assignedTasks" ? (
             <AssignedTasksSection teacherName={currentTeacherName} />
-          ) : activeMenu === "assignments" ? (
-            <AssignmentManagementSection
-              myClassCards={myClassCards}
-              onOpenAssignmentModal={(classItem) => {
-                setSelectedAssignmentClass(classItem);
-                setIsAssignmentModalOpen(true);
-              }}
-            />
           ) : activeMenu === "progress" ? (
             <UpdateProgressSection
               myClassCards={myClassCards}

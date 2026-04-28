@@ -6,19 +6,18 @@ function HODSidebar({
 }) {
   const tabs = [
     { id: "curriculum", label: "Curriculum Setup" },
-    { id: "academic", label: "Academic Configuration" },
     { id: "approvals", label: "Approvals" },
+    { id: "leave-approvals", label: "Leave approvals" },
     { id: "task-management", label: "Task management" },
-    { id: "preview", label: "Teacher Preview" },
   ];
 
   return (
-    <aside className="bg-linear-to-b from-[#0f172a] to-[#111827] px-4 py-6 text-slate-100 lg:px-5 lg:py-7">
+    <aside className="bg-linear-to-b from-[#0b4da1] to-[#05263f] px-4 py-6 text-slate-100 lg:px-5 lg:py-7 lg:sticky lg:top-0 lg:h-screen lg:overflow-hidden">
       <div className="flex items-center justify-between gap-3 px-2 py-2">
         <div className="flex items-center gap-3">
           <span
             aria-hidden="true"
-            className="size-3.5 rounded-full bg-linear-to-br from-[#22c55e] to-[#bbf7d0] shadow-[0_0_0_4px_rgba(34,197,94,0.18)]"
+            className="size-3.5 rounded-full bg-linear-to-br from-[#4ea8ff] to-[#cfe9ff] shadow-[0_0_0_4px_rgba(78,168,255,0.18)]"
           />
           <h1 className="text-xl font-bold tracking-wide">Science HOD</h1>
         </div>
@@ -32,7 +31,7 @@ function HODSidebar({
       </div>
 
       <nav
-        className="mt-6 flex gap-2 overflow-x-auto pb-1 lg:mt-8 lg:flex-col lg:gap-2"
+        className="mt-6 flex gap-2 pb-1 lg:mt-8 lg:flex-col lg:gap-2"
         aria-label="HOD navigation"
       >
         {tabs.map((tab) => (
