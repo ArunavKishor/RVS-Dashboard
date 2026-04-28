@@ -22,6 +22,8 @@ import {
 import { getHodPlannerForClass } from "./sharedPlannerStore";
 import { subscribeToHodPlannerUpdates } from "./sharedPlannerStore";
 import { saveTeacherSuggestionForClass } from "./sharedPlannerStore";
+import { getTeacherSuggestionsForClass } from "./sharedPlannerStore";
+import { subscribeToTeacherSuggestionUpdates } from "./sharedPlannerStore";
 
 function TeacherDashboard() {
   const currentTeacherName = "Ms. Johnson";
@@ -79,6 +81,15 @@ function TeacherDashboard() {
     }
 
     return null;
+  };
+
+  const getTeacherSuggestionForTopic = (className, topic) => {
+    const topicKey = normalizeTopicKey(topic);
+    if (!topicKey) {
+      return null;
+    }
+
+    return getTeacherSuggestionsForClass(className)[topicKey] ?? null;
   };
 
   const mergeHodTopicsIntoBacklog = (planner, className) => {
@@ -169,6 +180,53 @@ function TeacherDashboard() {
     return unsubscribe;
   }, []);
 
+  useEffect(() => {
+    const unsubscribe = subscribeToTeacherSuggestionUpdates(
+      (classKey, topicKey, suggestion) => {
+        setLessonPlans((prev) => {
+          let didChange = false;
+          const nextPlans = Object.fromEntries(
+            Object.entries(prev).map(([key, plan]) => {
+              const [classId, , topic = ""] = key.split("::");
+              const classCard = myClassCards.find(
+                (card) => card.id === classId,
+              );
+
+              if (!classCard) {
+                return [key, plan];
+              }
+
+              const classMatch =
+                classCard.className
+                  .trim()
+                  .toLowerCase()
+                  .match(/class\s*(\d+)/)?.[1] ===
+                classKey.replace("class-", "");
+              const topicMatch = normalizeTopicKey(topic) === topicKey;
+
+              if (!classMatch || !topicMatch) {
+                return [key, plan];
+              }
+
+              didChange = true;
+              return [
+                key,
+                {
+                  ...plan,
+                  suggestionReviewStatus: suggestion.status || "Pending review",
+                },
+              ];
+            }),
+          );
+
+          return didChange ? nextPlans : prev;
+        });
+      },
+    );
+
+    return unsubscribe;
+  }, []);
+
   const createInitialPlanner = (card) => {
     const subject = card.subject;
     const defaultTopics = plannerTopicsBySubject[subject] ?? [
@@ -251,6 +309,10 @@ function TeacherDashboard() {
       selectedClass.className,
       topic,
     );
+    const teacherSuggestion = getTeacherSuggestionForTopic(
+      selectedClass.className,
+      topic,
+    );
     setActiveLessonPlanKey(key);
     setLessonPlans((prev) => {
       if (prev[key]) {
@@ -267,6 +329,8 @@ function TeacherDashboard() {
             subject: hodLessonPlan.subject ?? selectedClass.subject,
             introduction: hodLessonPlan.introduction ?? "",
             suggestions: hodLessonPlan.suggestions ?? "",
+            suggestionReviewStatus:
+              teacherSuggestion?.status || "Pending review",
             rows:
               hodLessonPlan.rows?.length > 0
                 ? hodLessonPlan.rows.map((row) => ({
@@ -275,7 +339,11 @@ function TeacherDashboard() {
                   }))
                 : [createEmptyLessonPlanRow(), createEmptyLessonPlanRow()],
           }
-        : createInitialLessonPlan(selectedClass, termName, topic);
+        : {
+            ...createInitialLessonPlan(selectedClass, termName, topic),
+            suggestionReviewStatus:
+              teacherSuggestion?.status || "Pending review",
+          };
 
       return {
         ...prev,

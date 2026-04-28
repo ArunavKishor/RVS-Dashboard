@@ -230,9 +230,39 @@ function TaskManagementTab({ classNames, teacherNames }) {
                       </div>
                     </div>
                     <p className="text-slate-600">{task.notes}</p>
+                    {task.requirements?.trim() ? (
+                      <div className="mt-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2">
+                        <p className="text-xs font-semibold uppercase tracking-wide text-amber-800">
+                          Teacher Requirement
+                        </p>
+                        <p className="mt-1 text-sm text-slate-700">
+                          {task.requirements}
+                        </p>
+                        {task.requirementsSubmittedAt ? (
+                          <p className="mt-1 text-xs font-semibold text-amber-700">
+                            Submitted on{" "}
+                            {new Date(
+                              task.requirementsSubmittedAt,
+                            ).toLocaleDateString()}
+                          </p>
+                        ) : null}
+                      </div>
+                    ) : null}
                     <p className="mt-1 text-xs text-slate-500">
                       Assigned on {task.assignedOn}
                     </p>
+                    {task.acknowledgedAt ? (
+                      <p className="mt-1 text-xs font-semibold text-amber-700">
+                        Acknoledged on{" "}
+                        {new Date(task.acknowledgedAt).toLocaleDateString()}
+                      </p>
+                    ) : null}
+                    {task.completedAt ? (
+                      <p className="mt-1 text-xs font-semibold text-emerald-700">
+                        Completed on{" "}
+                        {new Date(task.completedAt).toLocaleDateString()}
+                      </p>
+                    ) : null}
                   </li>
                 ))}
               </ul>

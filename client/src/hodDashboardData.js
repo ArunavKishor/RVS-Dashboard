@@ -53,26 +53,4 @@ export const hodAcademicConfig = [
   "Activity Bank",
 ];
 
-export const hodApprovals = [
-  {
-    className: "Class 7",
-    subject: "Science",
-    topic: "Types of Force",
-    status: "Pending",
-    teacher: "Ms. Johnson",
-  },
-  {
-    className: "Class 8",
-    subject: "Science",
-    topic: "Useful and Harmful Microorganisms",
-    status: "Pending",
-    teacher: "Mr. Khan",
-  },
-  {
-    className: "Class 9",
-    subject: "Science",
-    topic: "Types of Friction",
-    status: "Approved",
-    teacher: "Ms. Roy",
-  },
-];
+export const hodApprovals = [];

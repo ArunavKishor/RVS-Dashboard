@@ -61,6 +61,20 @@ function AssignedTasksSection({ teacherName }) {
     return Date.now() <= deadline;
   };
 
+  const shouldShowRequirementCountdown = (task) => {
+    if (!task?.endDate) {
+      return false;
+    }
+
+    const eventEnd = new Date(task.endDate);
+    if (Number.isNaN(eventEnd.getTime())) {
+      return false;
+    }
+
+    eventEnd.setHours(23, 59, 59, 999);
+    return eventEnd.getTime() - now > 6 * 24 * 60 * 60 * 1000;
+  };
+
   const handleRequirementChange = (taskId, value) => {
     setRequirementsByTaskId((prev) => ({
       ...prev,
@@ -85,11 +99,42 @@ function AssignedTasksSection({ teacherName }) {
     }));
   };
 
+  const markTaskAsAcknoledged = (task) => {
+    if (task?.acknowledgedAt) {
+      return;
+    }
+
+    updateAssignedTask(task.id, {
+      acknowledgedAt: new Date().toISOString(),
+    });
+  };
+
+  const markTaskAsCompleted = (task) => {
+    if (task?.completedAt) {
+      return;
+    }
+
+    updateAssignedTask(task.id, {
+      completedAt: new Date().toISOString(),
+    });
+  };
+
   const sortedTasks = useMemo(
     () =>
-      [...assignedTasks].sort(
-        (a, b) => new Date(b.assignedAt || 0) - new Date(a.assignedAt || 0),
-      ),
+      [...assignedTasks].sort((a, b) => {
+        const aEnd = new Date(a.endDate || "").getTime();
+        const bEnd = new Date(b.endDate || "").getTime();
+
+        // Tasks without a valid end date go to the bottom.
+        const safeAEnd = Number.isNaN(aEnd) ? Number.POSITIVE_INFINITY : aEnd;
+        const safeBEnd = Number.isNaN(bEnd) ? Number.POSITIVE_INFINITY : bEnd;
+
+        if (safeAEnd !== safeBEnd) {
+          return safeAEnd - safeBEnd;
+        }
+
+        return new Date(b.assignedAt || 0) - new Date(a.assignedAt || 0);
+      }),
     [assignedTasks],
   );
 
@@ -134,8 +179,16 @@ function AssignedTasksSection({ teacherName }) {
                   : null,
               );
               const alreadySubmitted = Boolean(task.requirements?.trim());
-              const canSubmit =
+              const requirementText =
+                requirementsByTaskId[task.id] ?? task.requirements ?? "";
+              const canEditRequirement =
                 canSubmitRequirements(task) && !alreadySubmitted;
+              const canSubmit =
+                canEditRequirement && requirementText.trim().length > 0;
+              const showRequirementCountdown =
+                shouldShowRequirementCountdown(task);
+              const isAcknoledged = Boolean(task.acknowledgedAt);
+              const isCompleted = Boolean(task.completedAt);
 
               return (
                 <article
@@ -170,23 +223,23 @@ function AssignedTasksSection({ teacherName }) {
                       {task.notes}
                     </p>
                   ) : null}
-                  <div className="mt-3 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">
-                    Requirement window closes in{" "}
-                    <span className="font-semibold">{countdown}</span>
-                  </div>
+                  {showRequirementCountdown ? (
+                    <div className="mt-3 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">
+                      Requirement window closes in{" "}
+                      <span className="font-semibold">{countdown}</span>
+                    </div>
+                  ) : null}
                   <label className="mt-3 block space-y-2">
                     <span className="text-sm font-semibold text-slate-700">
                       Requirements / Permission Request
                     </span>
                     <textarea
-                      value={
-                        requirementsByTaskId[task.id] ?? task.requirements ?? ""
-                      }
+                      value={requirementText}
                       onChange={(event) =>
                         handleRequirementChange(task.id, event.target.value)
                       }
                       rows={3}
-                      disabled={alreadySubmitted || !canSubmit}
+                      disabled={!canEditRequirement}
                       placeholder={
                         alreadySubmitted
                           ? "Submitted"
@@ -204,6 +257,22 @@ function AssignedTasksSection({ teacherName }) {
                     >
                       Submit Requirements
                     </button>
+                    <button
+                      type="button"
+                      onClick={() => markTaskAsAcknoledged(task)}
+                      disabled={isAcknoledged}
+                      className="rounded-xl border border-amber-300 bg-amber-50 px-4 py-2 text-sm font-semibold text-amber-800 transition enabled:hover:bg-amber-100 disabled:cursor-not-allowed disabled:opacity-45"
+                    >
+                      Acknoledged
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => markTaskAsCompleted(task)}
+                      disabled={isCompleted}
+                      className="rounded-xl border border-emerald-700 bg-emerald-50 px-4 py-2 text-sm font-semibold text-emerald-800 transition enabled:hover:bg-emerald-700 enabled:hover:text-white disabled:cursor-not-allowed disabled:opacity-45"
+                    >
+                      Completed
+                    </button>
                     {alreadySubmitted ? (
                       <span className="text-sm font-semibold text-emerald-700">
                         Submitted on{" "}
@@ -212,7 +281,19 @@ function AssignedTasksSection({ teacherName }) {
                         ).toLocaleDateString()}
                       </span>
                     ) : null}
-                    {!canSubmit && !alreadySubmitted ? (
+                    {isAcknoledged ? (
+                      <span className="text-sm font-semibold text-sky-700">
+                        Acknoledged on{" "}
+                        {new Date(task.acknowledgedAt).toLocaleDateString()}
+                      </span>
+                    ) : null}
+                    {isCompleted ? (
+                      <span className="text-sm font-semibold text-emerald-700">
+                        Completed on{" "}
+                        {new Date(task.completedAt).toLocaleDateString()}
+                      </span>
+                    ) : null}
+                    {!canEditRequirement && !alreadySubmitted ? (
                       <span className="text-sm font-semibold text-rose-700">
                         Submission closed after 5 days
                       </span>

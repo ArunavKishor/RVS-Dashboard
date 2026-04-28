@@ -6,6 +6,7 @@ import CurriculumSetupTab from "./CurriculumSetupTab";
 import HODSidebar from "./HODSidebar";
 import TaskManagementTab from "./TaskManagementTab";
 import TeacherPreviewTab from "./TeacherPreviewTab";
+import { getTeacherSuggestionsForClass } from "../../sharedPlannerStore";
 import {
   hodAcademicConfig,
   hodApprovals,
@@ -20,6 +21,27 @@ function HODDashboard({ onChangeRole }) {
     ...new Set(hodApprovals.map((item) => item.teacher).filter(Boolean)),
   ];
 
+  const isPendingOrNewStatus = (status = "") => {
+    const normalizedStatus = status.toLowerCase().trim();
+    return (
+      normalizedStatus.includes("pending") || normalizedStatus.includes("new")
+    );
+  };
+
+  const hasPendingCurriculumApproval = hodApprovals.some((item) =>
+    isPendingOrNewStatus(item.status),
+  );
+
+  const hasPendingSuggestionApproval = hodStandards.some((standard) => {
+    const classSuggestions = getTeacherSuggestionsForClass(standard.className);
+    return Object.values(classSuggestions).some((suggestion) =>
+      isPendingOrNewStatus(suggestion.status || "Pending review"),
+    );
+  });
+
+  const hasApprovalAlert =
+    hasPendingCurriculumApproval || hasPendingSuggestionApproval;
+
   return (
     <div className="min-h-screen bg-[radial-gradient(circle_at_15%_10%,#dcfce7_0%,transparent_34%),radial-gradient(circle_at_90%_90%,#dbeafe_0%,transparent_32%),#eff6ff] text-slate-800">
       <div className="grid min-h-screen grid-cols-1 lg:grid-cols-[280px_1fr]">
@@ -27,6 +49,7 @@ function HODDashboard({ onChangeRole }) {
           activeTab={activeTab}
           onChangeTab={setActiveTab}
           onChangeRole={onChangeRole}
+          showApprovalAlert={hasApprovalAlert}
         />
 
         <main className="p-4 sm:p-6 lg:p-8">
@@ -63,7 +86,10 @@ function HODDashboard({ onChangeRole }) {
               <AcademicConfigurationTab items={hodAcademicConfig} />
             )}
             {activeTab === "approvals" && (
-              <ApprovalsTab approvals={hodApprovals} />
+              <ApprovalsTab
+                approvals={hodApprovals}
+                onNavigateToTab={setActiveTab}
+              />
             )}
             {activeTab === "task-management" && (
               <TaskManagementTab

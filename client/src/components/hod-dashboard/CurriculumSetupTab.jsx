@@ -34,7 +34,7 @@ function CurriculumSetupTab({ standards }) {
     activity: "",
     assessmentCriteria: "",
   });
- 
+
   const createInitialPlanner = (className) => ({
     topic: "",
     term: "Unit Test 1",
@@ -498,6 +498,9 @@ function CurriculumSetupTab({ standards }) {
         ? (teacherSuggestionsByClass[activePlannerClassName]?.[topicKey] ??
           null)
         : null;
+    const hasSuggestionDecision =
+      teacherSuggestion?.status === "accepted" ||
+      teacherSuggestion?.status === "rejected";
 
     const updateSuggestionDecision = (status) => {
       if (
@@ -663,14 +666,16 @@ function CurriculumSetupTab({ standards }) {
                 <button
                   type="button"
                   onClick={() => updateSuggestionDecision("accepted")}
-                  className="rounded-lg bg-emerald-600 px-3 py-2 text-xs font-semibold text-white"
+                  disabled={hasSuggestionDecision}
+                  className="rounded-lg bg-emerald-600 px-3 py-2 text-xs font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   Accept
                 </button>
                 <button
                   type="button"
                   onClick={() => updateSuggestionDecision("rejected")}
-                  className="rounded-lg bg-rose-600 px-3 py-2 text-xs font-semibold text-white"
+                  disabled={hasSuggestionDecision}
+                  className="rounded-lg bg-rose-600 px-3 py-2 text-xs font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   Reject
                 </button>

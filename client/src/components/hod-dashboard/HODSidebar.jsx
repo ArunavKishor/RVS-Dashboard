@@ -1,4 +1,9 @@
-function HODSidebar({ activeTab, onChangeTab, onChangeRole }) {
+function HODSidebar({
+  activeTab,
+  onChangeTab,
+  onChangeRole,
+  showApprovalAlert,
+}) {
   const tabs = [
     { id: "curriculum", label: "Curriculum Setup" },
     { id: "academic", label: "Academic Configuration" },
@@ -35,11 +40,17 @@ function HODSidebar({ activeTab, onChangeTab, onChangeRole }) {
             key={tab.id}
             type="button"
             onClick={() => onChangeTab(tab.id)}
-            className={`rounded-xl px-4 py-3 text-left text-sm font-medium transition hover:translate-x-1 hover:bg-white/10 min-w-33 lg:min-w-0 ${
+            className={`flex items-center justify-between rounded-xl px-4 py-3 text-left text-sm font-medium transition hover:translate-x-1 hover:bg-white/10 min-w-33 lg:min-w-0 ${
               activeTab === tab.id ? "bg-[#1f2937]" : "bg-transparent"
             }`}
           >
-            {tab.label}
+            <span>{tab.label}</span>
+            {tab.id === "approvals" && showApprovalAlert ? (
+              <span
+                aria-label="New approvals pending"
+                className="size-2.5 rounded-full bg-red-500"
+              />
+            ) : null}
           </button>
         ))}
       </nav>

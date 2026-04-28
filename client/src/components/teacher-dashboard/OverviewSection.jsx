@@ -179,39 +179,66 @@ function OverviewSection({ classes }) {
             </span>
           </div>
 
-          <div className="mt-4 grid gap-3">
-            {classes.map((classroom) => (
-              <div
-                className="rounded-2xl border border-blue-100 bg-white px-4 py-4"
-                key={classroom.name}
-              >
-                <div className="flex items-start justify-between gap-4">
-                  <div>
-                    <h5 className="font-semibold text-slate-900">
-                      {classroom.name}
-                    </h5>
-                    <p className="mt-1 text-sm text-slate-600">
-                      {classroom.students} students · {classroom.room}
-                    </p>
-                  </div>
-                  <strong className="text-sm font-bold text-blue-700">
-                    {classroom.progress}%
-                  </strong>
+          <div className="mt-4 rounded-2xl border border-blue-100 bg-white p-4">
+            <div className="grid grid-cols-[34px_1fr] gap-3">
+              <div className="flex h-56 flex-col justify-between text-[11px] font-semibold text-slate-500">
+                <span>100%</span>
+                <span>75%</span>
+                <span>50%</span>
+                <span>25%</span>
+                <span>0%</span>
+              </div>
+
+              <div className="relative h-56">
+                <div className="absolute inset-0 flex flex-col justify-between">
+                  {[0, 1, 2, 3, 4].map((line) => (
+                    <span
+                      key={line}
+                      className="h-px w-full border-t border-dashed border-blue-100"
+                    />
+                  ))}
                 </div>
-                <div
-                  className="mt-3 h-2.5 overflow-hidden rounded-full bg-blue-100"
-                  role="progressbar"
-                  aria-valuemin="0"
-                  aria-valuemax="100"
-                  aria-valuenow={classroom.progress}
-                >
-                  <div
-                    className="h-full bg-linear-to-r from-blue-600 to-sky-400"
-                    style={{ width: `${classroom.progress}%` }}
-                  />
+
+                <div className="relative z-10 flex h-full items-end justify-around gap-2 px-1 pb-1">
+                  {classes.map((classroom) => (
+                    <div
+                      key={classroom.name}
+                      className="flex w-full max-w-28 flex-col items-center gap-2"
+                    >
+                      <strong className="text-xs font-bold text-blue-700">
+                        {classroom.progress}%
+                      </strong>
+                      <div className="flex h-40 w-full items-end justify-center">
+                        <div
+                          className="w-5 rounded-t-lg bg-linear-to-t from-blue-600 to-sky-400 shadow-[0_8px_16px_rgba(37,99,235,0.25)]"
+                          style={{
+                            height: `${Math.max(classroom.progress, 6)}%`,
+                          }}
+                          role="img"
+                          aria-label={`${classroom.name} performance ${classroom.progress}%`}
+                        />
+                      </div>
+                    </div>
+                  ))}
                 </div>
               </div>
-            ))}
+            </div>
+
+            <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-3">
+              {classes.map((classroom) => (
+                <div
+                  key={`${classroom.name}-label`}
+                  className="rounded-lg bg-slate-50 px-2 py-2 text-center"
+                >
+                  <p className="truncate text-xs font-semibold text-slate-800">
+                    {classroom.name}
+                  </p>
+                  <p className="text-[11px] text-slate-500">
+                    {classroom.students} students · {classroom.room}
+                  </p>
+                </div>
+              ))}
+            </div>
           </div>
         </article>
       </div>

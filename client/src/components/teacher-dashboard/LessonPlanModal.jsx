@@ -99,6 +99,24 @@ function LessonPlanModal({
           />
         </label>
 
+        {!canEdit && activeLessonPlan.suggestionReviewStatus && (
+          <div
+            className={`mt-4 rounded-lg border px-3 py-2 text-sm font-medium ${
+              activeLessonPlan.suggestionReviewStatus
+                .toLowerCase()
+                .includes("accept")
+                ? "border-emerald-200 bg-emerald-50 text-emerald-700"
+                : activeLessonPlan.suggestionReviewStatus
+                      .toLowerCase()
+                      .includes("reject")
+                  ? "border-rose-200 bg-rose-50 text-rose-700"
+                  : "border-amber-200 bg-amber-50 text-amber-700"
+            }`}
+          >
+            Suggestion status: {activeLessonPlan.suggestionReviewStatus}
+          </div>
+        )}
+
         <div className="mt-4 overflow-x-auto rounded-xl border border-slate-200">
           <table className="min-w-300 table-fixed border-collapse">
             <thead>

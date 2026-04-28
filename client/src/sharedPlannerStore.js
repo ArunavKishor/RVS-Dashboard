@@ -1,6 +1,7 @@
 const hodPlannerByClass = {};
 const subscribers = new Set();
 const teacherSuggestionsByClass = {};
+const teacherSuggestionSubscribers = new Set();
 const assignedTasks = [];
 const assignedTaskSubscribers = new Set();
 
@@ -19,6 +20,17 @@ const clone = (value) => JSON.parse(JSON.stringify(value));
 const normalizeTopicKey = (topic = "") => topic.trim().toLowerCase();
 const normalizeTeacherName = (teacherName = "") =>
   teacherName.trim().toLowerCase();
+
+const notifyTeacherSuggestionSubscribers = (classKey, topicKey) => {
+  const suggestion = teacherSuggestionsByClass[classKey]?.[topicKey];
+  if (!suggestion) {
+    return;
+  }
+
+  teacherSuggestionSubscribers.forEach((listener) =>
+    listener(classKey, topicKey, clone(suggestion)),
+  );
+};
 
 export const saveHodPlannerForClass = (className, planner) => {
   const key = normalizeClassName(className);
@@ -65,6 +77,8 @@ export const saveTeacherSuggestionForClass = (className, topic, suggestion) => {
     suggestion: text,
     createdAt: new Date().toISOString(),
   };
+
+  notifyTeacherSuggestionSubscribers(classKey, topicKey);
 };
 
 export const getTeacherSuggestionsForClass = (className) => {
@@ -96,6 +110,16 @@ export const updateTeacherSuggestionStatusForClass = (
     ...teacherSuggestionsByClass[classKey][topicKey],
     status,
     reviewedAt: new Date().toISOString(),
+  };
+
+  notifyTeacherSuggestionSubscribers(classKey, topicKey);
+};
+
+export const subscribeToTeacherSuggestionUpdates = (listener) => {
+  teacherSuggestionSubscribers.add(listener);
+
+  return () => {
+    teacherSuggestionSubscribers.delete(listener);
   };
 };
 
