@@ -9,7 +9,7 @@ function AssignedTasksSection({ teacherName }) {
   const [assignedTasks, setAssignedTasks] = useState(
     getAssignedTasksForTeacher(teacherName),
   );
-  const [now, setNow] = useState(Date.now());
+  const [now, setNow] = useState(() => Date.now());
   const [requirementsByTaskId, setRequirementsByTaskId] = useState({});
 
   useEffect(() => {
@@ -58,7 +58,7 @@ function AssignedTasksSection({ teacherName }) {
 
     const deadline =
       new Date(task.assignedAt).getTime() + 5 * 24 * 60 * 60 * 1000;
-    return Date.now() <= deadline;
+    return now <= deadline;
   };
 
   const shouldShowRequirementCountdown = (task) => {

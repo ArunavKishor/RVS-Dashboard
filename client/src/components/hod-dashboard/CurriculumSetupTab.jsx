@@ -76,7 +76,6 @@ function CurriculumSetupTab({ standards }) {
     useState(null);
   const [showSaveSuccess, setShowSaveSuccess] = useState(false);
   const [notificationClassName, setNotificationClassName] = useState("");
-  const [, setSuggestionStatusTick] = useState(0);
   const [teacherSuggestionsByClass, setTeacherSuggestionsByClass] = useState(
     {},
   );
@@ -114,14 +113,6 @@ function CurriculumSetupTab({ standards }) {
   useEffect(() => {
     transientPlannerCache.savedPlannerClassName = savedPlannerClassName;
   }, [savedPlannerClassName]);
-
-  const filteredStandards = useMemo(
-    () =>
-      standards.filter((item) =>
-        selectedClassName ? item.className === selectedClassName : true,
-      ),
-    [selectedClassName, standards],
-  );
 
   const loadTeacherSuggestionsForClass = (className) => {
     if (!className) {
@@ -236,32 +227,6 @@ function CurriculumSetupTab({ standards }) {
 
     setSavedPlannerClassName(activePlannerClassName);
     setShowSaveSuccess(true);
-  };
-
-  const editSavedLessonPlanner = (className) => {
-    const savedPlanner = savedPlannerByClass[className];
-    if (!savedPlanner) {
-      openLessonPlanner(className);
-      return;
-    }
-
-    setSelectedClassName(className);
-    setActivePlannerClassName(className);
-    setActiveSectionIndex((prev) => ({
-      ...prev,
-      [className]: 0,
-    }));
-    setLessonPlannerByClass((prev) => ({
-      ...prev,
-      [className]: [clonePlanner(savedPlanner)],
-    }));
-    setRowEditModeByClass((prev) => ({
-      ...prev,
-      [`${className}-0`]: Object.fromEntries(
-        savedPlanner.rows.map((_, index) => [index, true]),
-      ),
-    }));
-    setIsLessonPlannerOpen(true);
   };
 
   const updatePlannerField = (field, value) => {

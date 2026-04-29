@@ -15,7 +15,6 @@ import {
   createEmptyLessonPlanRow,
   lessonPlanColumns,
   myClassCards,
-  plannerTopicsBySubject,
   termNames,
 } from "./teacherDashboardData";
 import { getHodPlannerForClass } from "./sharedPlannerStore";
@@ -282,7 +281,6 @@ function TeacherDashboard() {
   }, []);
 
   const createInitialPlanner = (card) => {
-    const subject = card.subject;
     return mergeHodTopicsIntoBacklog(
       {
         status: "draft",

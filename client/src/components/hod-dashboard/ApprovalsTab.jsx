@@ -158,7 +158,7 @@ function ApprovalsTab({ approvals, onNavigateToTab, onlySection = null }) {
           });
         }
       });
-    } catch (e) {
+    } catch {
       // ignore
     }
     return map;
