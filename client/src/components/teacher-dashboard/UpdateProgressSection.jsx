@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { getHodPlannerForClass } from "../../sharedPlannerStore";
 
 const TERM_DISPLAY = {
@@ -60,7 +60,11 @@ function StatusIcon() {
   );
 }
 
-function UpdateProgressSection({ myClassCards, curriculumByClass }) {
+function UpdateProgressSection({
+  myClassCards,
+  curriculumByClass,
+  initialActiveClassId = "",
+}) {
   const [progressByClass, setProgressByClass] = useState(() =>
     Object.fromEntries(myClassCards.map((item) => [item.id, item.covered])),
   );
@@ -68,6 +72,12 @@ function UpdateProgressSection({ myClassCards, curriculumByClass }) {
   const [expandedTopicKey, setExpandedTopicKey] = useState("");
   const [expandedSubtopicKey, setExpandedSubtopicKey] = useState("");
   const [subtopicFieldsByKey, setSubtopicFieldsByKey] = useState({});
+
+  useEffect(() => {
+    if (initialActiveClassId) {
+      setActiveClassId(initialActiveClassId);
+    }
+  }, [initialActiveClassId]);
 
   const totalAverage = useMemo(() => {
     const values = Object.values(progressByClass);

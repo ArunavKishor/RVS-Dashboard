@@ -1,4 +1,13 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import {
+  getAllLeaveApplications,
+  getAllTeacherLeaveBalances,
+  saveLeaveApplication,
+  setTeacherLeaveBalance,
+  subscribeToLeaveUpdates,
+  subscribeToTeacherLeaveBalanceUpdates,
+  updateLeaveApplication,
+} from "../../sharedPlannerStore";
 
 function formatDateTime(ts) {
   const d = new Date(ts);
@@ -6,16 +15,10 @@ function formatDateTime(ts) {
 }
 
 export default function LeaveManagementSection({ teacherName = "You" }) {
-  const STORAGE_KEY = "teacherLeaves_v1";
-  const [leaves, setLeaves] = useState([]);
-  const [leavesLeftMap, setLeavesLeftMap] = useState(() => {
-    try {
-      const raw = localStorage.getItem("teacherLeavesLeft");
-      return raw ? JSON.parse(raw) : {};
-    } catch (e) {
-      return {};
-    }
-  });
+  const [leaves, setLeaves] = useState(() => getAllLeaveApplications());
+  const [leavesLeftMap, setLeavesLeftMap] = useState(() =>
+    getAllTeacherLeaveBalances(),
+  );
   const [isHalfDay, setIsHalfDay] = useState(false);
   const [fromDate, setFromDate] = useState("");
   const [toDate, setToDate] = useState("");
@@ -23,39 +26,27 @@ export default function LeaveManagementSection({ teacherName = "You" }) {
   const [attachments, setAttachments] = useState([]);
 
   useEffect(() => {
-    try {
-      const raw = localStorage.getItem(STORAGE_KEY);
-      if (raw) setLeaves(JSON.parse(raw));
-    } catch (e) {
-      console.error("Failed to load leaves", e);
-    }
+    const unsubscribeLeaves = subscribeToLeaveUpdates((updatedLeaves) => {
+      setLeaves(updatedLeaves);
+    });
+
+    const unsubscribeBalances = subscribeToTeacherLeaveBalanceUpdates(
+      (updatedBalances) => {
+        setLeavesLeftMap(updatedBalances);
+      },
+    );
+
+    return () => {
+      unsubscribeLeaves();
+      unsubscribeBalances();
+    };
   }, []);
 
   useEffect(() => {
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(leaves));
-    } catch (e) {
-      console.error("Failed to save leaves", e);
+    if (!Object.prototype.hasOwnProperty.call(leavesLeftMap, teacherName)) {
+      setTeacherLeaveBalance(teacherName, 12);
     }
-  }, [leaves]);
-
-  useEffect(() => {
-    try {
-      localStorage.setItem("teacherLeavesLeft", JSON.stringify(leavesLeftMap));
-    } catch (e) {
-      console.error("Failed to save leavesLeft", e);
-    }
-  }, [leavesLeftMap]);
-
-  // ensure current teacher has a default balance
-  useEffect(() => {
-    setLeavesLeftMap((prev) => {
-      if (prev && Object.prototype.hasOwnProperty.call(prev, teacherName))
-        return prev;
-      return { ...prev, [teacherName]: 12 };
-    });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [teacherName]);
+  }, [teacherName, leavesLeftMap]);
 
   const handleFileChange = async (e) => {
     const files = Array.from(e.target.files || []);
@@ -97,7 +88,10 @@ export default function LeaveManagementSection({ teacherName = "You" }) {
       appliedAt: Date.now(),
     };
 
-    setLeaves((prev) => [newLeave, ...prev]);
+    saveLeaveApplication(newLeave);
+    if (!Object.prototype.hasOwnProperty.call(leavesLeftMap, teacherName)) {
+      setTeacherLeaveBalance(teacherName, 12);
+    }
 
     // reset form
     setIsHalfDay(false);
@@ -275,20 +269,11 @@ export default function LeaveManagementSection({ teacherName = "You" }) {
                       <button
                         type="button"
                         onClick={() => {
-                          // simple client-side toggle between Pending/Cancelled for demo
-                          setLeaves((prev) =>
-                            prev.map((p) =>
-                              p.id === lv.id
-                                ? {
-                                    ...p,
-                                    status:
-                                      p.status === "Cancelled"
-                                        ? "Pending"
-                                        : "Cancelled",
-                                  }
-                                : p,
-                            ),
-                          );
+                          const nextStatus =
+                            lv.status === "Cancelled" ? "Pending" : "Cancelled";
+                          updateLeaveApplication(lv.id, {
+                            status: nextStatus,
+                          });
                         }}
                         className="mt-3 text-xs text-slate-500"
                       >

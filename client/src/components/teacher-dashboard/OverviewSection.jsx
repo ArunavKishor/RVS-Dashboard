@@ -1,4 +1,4 @@
-function OverviewSection({ classes }) {
+function OverviewSection({ classes, meetingNotifications = [] }) {
   const todaysSchedule = [
     {
       time: "08:30 AM",
@@ -25,6 +25,20 @@ function OverviewSection({ classes }) {
       tag: "Meeting",
     },
   ];
+
+  const highlightedMeetings = meetingNotifications.map((meeting, index) => ({
+    time: new Date(meeting.scheduledAt).toLocaleTimeString([], {
+      hour: "2-digit",
+      minute: "2-digit",
+    }),
+    subject: `${meeting.className} - ${meeting.topic}`,
+    room: "Meeting reminder",
+    tag: "HOD Meeting",
+    highlight: true,
+    key: `${meeting.className}-${meeting.topic}-${index}`,
+  }));
+
+  const scheduleItems = [...highlightedMeetings, ...todaysSchedule];
 
   const pendingTasks = [
     "Review lesson plans for Class 7A and Class 8B.",
@@ -63,17 +77,23 @@ function OverviewSection({ classes }) {
               Today&apos;s Schedule
             </h4>
             <span className="rounded-full bg-blue-50 px-3 py-1 text-xs font-semibold text-blue-700">
-              4 items
+              {scheduleItems.length} items
             </span>
           </div>
           <div className="mt-4 space-y-3">
-            {todaysSchedule.map((item) => (
+            {scheduleItems.map((item) => (
               <div
-                key={`${item.time}-${item.subject}`}
-                className="flex items-start justify-between gap-4 rounded-2xl border border-blue-100 bg-blue-50/60 px-4 py-3"
+                key={item.key ?? `${item.time}-${item.subject}`}
+                className={`flex items-start justify-between gap-4 rounded-2xl border px-4 py-3 ${
+                  item.highlight
+                    ? "border-amber-200 bg-amber-50/90 shadow-[0_10px_24px_rgba(245,158,11,0.12)] ring-1 ring-amber-100"
+                    : "border-blue-100 bg-blue-50/60"
+                }`}
               >
                 <div>
-                  <p className="text-sm font-semibold text-blue-700">
+                  <p
+                    className={`text-sm font-semibold ${item.highlight ? "text-amber-700" : "text-blue-700"}`}
+                  >
                     {item.time}
                   </p>
                   <p className="mt-1 font-semibold text-slate-900">
@@ -81,7 +101,9 @@ function OverviewSection({ classes }) {
                   </p>
                   <p className="mt-1 text-sm text-slate-600">{item.room}</p>
                 </div>
-                <span className="rounded-full bg-white px-3 py-1 text-xs font-semibold text-blue-700 shadow-sm">
+                <span
+                  className={`rounded-full bg-white px-3 py-1 text-xs font-semibold shadow-sm ${item.highlight ? "text-amber-700" : "text-blue-700"}`}
+                >
                   {item.tag}
                 </span>
               </div>

@@ -3,6 +3,7 @@ function HODSidebar({
   onChangeTab,
   onChangeRole,
   showApprovalAlert,
+  showLeaveApprovalAlert,
 }) {
   const tabs = [
     { id: "curriculum", label: "Curriculum Setup" },
@@ -47,6 +48,11 @@ function HODSidebar({
             {tab.id === "approvals" && showApprovalAlert ? (
               <span
                 aria-label="New approvals pending"
+                className="size-2.5 rounded-full bg-red-500"
+              />
+            ) : tab.id === "leave-approvals" && showLeaveApprovalAlert ? (
+              <span
+                aria-label="New leave approvals pending"
                 className="size-2.5 rounded-full bg-red-500"
               />
             ) : null}

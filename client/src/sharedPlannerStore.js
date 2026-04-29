@@ -4,6 +4,10 @@ const teacherSuggestionsByClass = {};
 const teacherSuggestionSubscribers = new Set();
 const assignedTasks = [];
 const assignedTaskSubscribers = new Set();
+const leaveApplications = [];
+const leaveSubscribers = new Set();
+const teacherLeaveBalances = {};
+const teacherLeaveBalanceSubscribers = new Set();
 
 const normalizeClassName = (className = "") => {
   const text = className.trim();
@@ -115,6 +119,34 @@ export const updateTeacherSuggestionStatusForClass = (
   notifyTeacherSuggestionSubscribers(classKey, topicKey);
 };
 
+export const scheduleTeacherSuggestionMeetingForClass = (
+  className,
+  topic,
+  meetingIso,
+) => {
+  const classKey = normalizeClassName(className);
+  const topicKey = normalizeTopicKey(topic);
+
+  if (
+    !classKey ||
+    !topicKey ||
+    !teacherSuggestionsByClass[classKey]?.[topicKey] ||
+    !meetingIso
+  ) {
+    return;
+  }
+
+  teacherSuggestionsByClass[classKey][topicKey] = {
+    ...teacherSuggestionsByClass[classKey][topicKey],
+    meeting: {
+      scheduledAt: meetingIso,
+      scheduledBy: "hod",
+    },
+  };
+
+  notifyTeacherSuggestionSubscribers(classKey, topicKey);
+};
+
 export const subscribeToTeacherSuggestionUpdates = (listener) => {
   teacherSuggestionSubscribers.add(listener);
 
@@ -172,5 +204,68 @@ export const subscribeToAssignedTaskUpdates = (listener) => {
 
   return () => {
     assignedTaskSubscribers.delete(listener);
+  };
+};
+
+export const getAllLeaveApplications = () => clone(leaveApplications);
+
+export const saveLeaveApplication = (leave) => {
+  if (!leave?.teacher || !leave?.from) {
+    return;
+  }
+
+  leaveApplications.unshift(clone(leave));
+  leaveSubscribers.forEach((listener) => listener(clone(leaveApplications)));
+};
+
+export const updateLeaveApplication = (leaveId, updates) => {
+  if (!leaveId || !updates) {
+    return;
+  }
+
+  const leaveIndex = leaveApplications.findIndex(
+    (leave) => leave.id === leaveId,
+  );
+  if (leaveIndex === -1) {
+    return;
+  }
+
+  leaveApplications[leaveIndex] = {
+    ...leaveApplications[leaveIndex],
+    ...clone(updates),
+  };
+
+  leaveSubscribers.forEach((listener) => listener(clone(leaveApplications)));
+};
+
+export const subscribeToLeaveUpdates = (listener) => {
+  leaveSubscribers.add(listener);
+
+  return () => {
+    leaveSubscribers.delete(listener);
+  };
+};
+
+export const getTeacherLeaveBalance = (teacherName) =>
+  teacherLeaveBalances[teacherName] ?? 12;
+
+export const getAllTeacherLeaveBalances = () => clone(teacherLeaveBalances);
+
+export const setTeacherLeaveBalance = (teacherName, balance) => {
+  if (!teacherName) {
+    return;
+  }
+
+  teacherLeaveBalances[teacherName] = balance;
+  teacherLeaveBalanceSubscribers.forEach((listener) =>
+    listener(clone(teacherLeaveBalances)),
+  );
+};
+
+export const subscribeToTeacherLeaveBalanceUpdates = (listener) => {
+  teacherLeaveBalanceSubscribers.add(listener);
+
+  return () => {
+    teacherLeaveBalanceSubscribers.delete(listener);
   };
 };

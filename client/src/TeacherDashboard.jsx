@@ -3,7 +3,6 @@ import { useEffect, useRef, useState } from "react";
 import OverviewSection from "./components/teacher-dashboard/OverviewSection";
 import TeacherSidebar from "./components/teacher-dashboard/TeacherSidebar";
 import MyClassesSection from "./components/teacher-dashboard/MyClassesSection";
-import UpdateProgressSection from "./components/teacher-dashboard/UpdateProgressSection";
 import AssignedTasksSection from "./components/teacher-dashboard/AssignedTasksSection";
 import LeaveManagementSection from "./components/teacher-dashboard/LeaveManagementSection";
 import AssignmentModal from "./components/teacher-dashboard/AssignmentModal";
@@ -24,6 +23,8 @@ import { subscribeToHodPlannerUpdates } from "./sharedPlannerStore";
 import { saveTeacherSuggestionForClass } from "./sharedPlannerStore";
 import { getTeacherSuggestionsForClass } from "./sharedPlannerStore";
 import { subscribeToTeacherSuggestionUpdates } from "./sharedPlannerStore";
+import { getAllLeaveApplications } from "./sharedPlannerStore";
+import { subscribeToLeaveUpdates } from "./sharedPlannerStore";
 
 function TeacherDashboard() {
   const currentTeacherName = "Ms. Johnson";
@@ -39,10 +40,16 @@ function TeacherDashboard() {
   const [savedRowKey, setSavedRowKey] = useState("");
   const [showSuggestionSavedPopup, setShowSuggestionSavedPopup] =
     useState(false);
+  const [showSuggestionMeetingAlert, setShowSuggestionMeetingAlert] =
+    useState(false);
+  const [meetingNotifications, setMeetingNotifications] = useState([]);
+
   const [isAssignmentModalOpen, setIsAssignmentModalOpen] = useState(false);
   const [selectedAssignmentClass, setSelectedAssignmentClass] = useState(null);
   const [isAttendanceModalOpen, setIsAttendanceModalOpen] = useState(false);
   const [selectedAttendanceClass, setSelectedAttendanceClass] = useState(null);
+  const [showLeaveManagementAlert, setShowLeaveManagementAlert] =
+    useState(false);
   const suggestionTimeoutRef = useRef(null);
 
   const extractTopics = (plannerRecord) => {
@@ -91,6 +98,19 @@ function TeacherDashboard() {
 
     return getTeacherSuggestionsForClass(className)[topicKey] ?? null;
   };
+
+  const buildMeetingNotifications = () =>
+    myClassCards.flatMap((card) => {
+      const suggestions = getTeacherSuggestionsForClass(card.className);
+
+      return Object.values(suggestions)
+        .filter((suggestion) => suggestion?.meeting?.scheduledAt)
+        .map((suggestion) => ({
+          className: card.className,
+          topic: suggestion.topic || "Teacher Suggestion",
+          scheduledAt: suggestion.meeting.scheduledAt,
+        }));
+    });
 
   const mergeHodTopicsIntoBacklog = (planner, className) => {
     const hodTopics = extractTopics(getHodPlannerForClass(className));
@@ -221,32 +241,54 @@ function TeacherDashboard() {
 
           return didChange ? nextPlans : prev;
         });
+
+        // If a meeting is scheduled for any suggestion belonging to the
+        // currently visible teacher classes, show an alert dot in the sidebar.
+        const classHasMeeting = myClassCards.some((card) => {
+          const normalizedCardKey = card.className
+            .trim()
+            .toLowerCase()
+            .match(/class\s*(\d+)/)?.[1];
+
+          return (
+            normalizedCardKey &&
+            `class-${normalizedCardKey}` === classKey &&
+            Boolean(suggestion?.meeting?.scheduledAt)
+          );
+        });
+
+        if (classHasMeeting) {
+          setShowSuggestionMeetingAlert(true);
+        }
+
+        setMeetingNotifications(buildMeetingNotifications());
       },
     );
 
     return unsubscribe;
   }, []);
 
+  useEffect(() => {
+    // Initialize the meeting alert state by scanning stored suggestions
+    const hasScheduled = myClassCards.some((card) => {
+      const suggestions = getTeacherSuggestionsForClass(card.className);
+      return Object.values(suggestions).some((s) =>
+        Boolean(s.meeting?.scheduledAt),
+      );
+    });
+
+    setShowSuggestionMeetingAlert(hasScheduled);
+    setMeetingNotifications(buildMeetingNotifications());
+  }, []);
+
   const createInitialPlanner = (card) => {
     const subject = card.subject;
-    const defaultTopics = plannerTopicsBySubject[subject] ?? [
-      "Foundational Concepts",
-      "Core Chapters",
-      "Lab and Activities",
-      "Periodic Revision",
-    ];
-
     return mergeHodTopicsIntoBacklog(
       {
         status: "draft",
         year: "2026-2027",
-        terms: {
-          "Unit Test 1": [defaultTopics[0]],
-          "Term 1": [defaultTopics[1]],
-          "Unit Test 2": [defaultTopics[2]],
-          "Term 2": [defaultTopics[3]],
-        },
-        backlog: defaultTopics.slice(4),
+        terms: Object.fromEntries(termNames.map((name) => [name, []])),
+        backlog: [],
       },
       card.className,
     );
@@ -442,6 +484,24 @@ function TeacherDashboard() {
     [],
   );
 
+  useEffect(() => {
+    const unsubscribe = subscribeToLeaveUpdates(() => {
+      const leaves = getAllLeaveApplications();
+      const hasLeaveAction = leaves.some(
+        (leave) => leave.status === "Approved" || leave.status === "Rejected",
+      );
+      setShowLeaveManagementAlert(hasLeaveAction);
+    });
+
+    return unsubscribe;
+  }, []);
+
+  useEffect(() => {
+    if (activeMenu === "leaveManagement") {
+      setShowLeaveManagementAlert(false);
+    }
+  }, [activeMenu]);
+
   const handleDragStart = (source, termName, topicIndex) => {
     setDragData({ source, termName, topicIndex });
   };
@@ -531,6 +591,8 @@ function TeacherDashboard() {
           activeMenu={activeMenu}
           onChangeMenu={setActiveMenu}
           baseMenuItemClasses={baseMenuItemClasses}
+          showLeaveManagementAlert={showLeaveManagementAlert}
+          showSuggestionMeetingAlert={showSuggestionMeetingAlert}
         />
 
         <main className="p-4 sm:p-6 lg:p-8">
@@ -561,16 +623,14 @@ function TeacherDashboard() {
           </header>
 
           {activeMenu === "overview" ? (
-            <OverviewSection classes={classes} />
+            <OverviewSection
+              classes={classes}
+              meetingNotifications={meetingNotifications}
+            />
           ) : activeMenu === "leaveManagement" ? (
             <LeaveManagementSection teacherName={currentTeacherName} />
           ) : activeMenu === "assignedTasks" ? (
             <AssignedTasksSection teacherName={currentTeacherName} />
-          ) : activeMenu === "progress" ? (
-            <UpdateProgressSection
-              myClassCards={myClassCards}
-              curriculumByClass={curriculumByClass}
-            />
           ) : (
             <MyClassesSection
               myClassCards={myClassCards}

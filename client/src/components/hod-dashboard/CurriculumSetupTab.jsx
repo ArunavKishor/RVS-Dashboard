@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { saveHodPlannerForClass } from "../../sharedPlannerStore";
 import { getHodPlannerForClass } from "../../sharedPlannerStore";
 import { getTeacherSuggestionsForClass } from "../../sharedPlannerStore";
-import { updateTeacherSuggestionStatusForClass } from "../../sharedPlannerStore";
+import { scheduleTeacherSuggestionMeetingForClass } from "../../sharedPlannerStore";
 
 const transientPlannerCache = {
   selectedClassName: "",
@@ -80,6 +80,7 @@ function CurriculumSetupTab({ standards }) {
   const [teacherSuggestionsByClass, setTeacherSuggestionsByClass] = useState(
     {},
   );
+  const [meetingInputsByKey, setMeetingInputsByKey] = useState({});
 
   useEffect(() => {
     if (showSaveSuccess) {
@@ -498,45 +499,6 @@ function CurriculumSetupTab({ standards }) {
         ? (teacherSuggestionsByClass[activePlannerClassName]?.[topicKey] ??
           null)
         : null;
-    const hasSuggestionDecision =
-      teacherSuggestion?.status === "accepted" ||
-      teacherSuggestion?.status === "rejected";
-
-    const updateSuggestionDecision = (status) => {
-      if (
-        !teacherSuggestion ||
-        !section.topic.trim() ||
-        !activePlannerClassName
-      ) {
-        return;
-      }
-
-      updateTeacherSuggestionStatusForClass(
-        activePlannerClassName,
-        section.topic,
-        status,
-      );
-      setTeacherSuggestionsByClass((prev) => {
-        const classSuggestions = prev[activePlannerClassName] ?? {};
-
-        if (!classSuggestions[topicKey]) {
-          return prev;
-        }
-
-        return {
-          ...prev,
-          [activePlannerClassName]: {
-            ...classSuggestions,
-            [topicKey]: {
-              ...classSuggestions[topicKey],
-              status,
-              reviewedAt: new Date().toISOString(),
-            },
-          },
-        };
-      });
-      setSuggestionStatusTick((prev) => prev + 1);
-    };
 
     return (
       <div
@@ -662,24 +624,72 @@ function CurriculumSetupTab({ standards }) {
                 {teacherSuggestion.suggestion}
               </p>
 
-              <div className="mt-3 flex flex-wrap gap-2">
-                <button
-                  type="button"
-                  onClick={() => updateSuggestionDecision("accepted")}
-                  disabled={hasSuggestionDecision}
-                  className="rounded-lg bg-emerald-600 px-3 py-2 text-xs font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50"
-                >
-                  Accept
-                </button>
-                <button
-                  type="button"
-                  onClick={() => updateSuggestionDecision("rejected")}
-                  disabled={hasSuggestionDecision}
-                  className="rounded-lg bg-rose-600 px-3 py-2 text-xs font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50"
-                >
-                  Reject
-                </button>
-              </div>
+              {teacherSuggestion.meeting?.scheduledAt ? (
+                <p className="mt-3 text-sm text-slate-700">
+                  Meeting scheduled on{" "}
+                  <span className="font-semibold">
+                    {new Date(
+                      teacherSuggestion.meeting.scheduledAt,
+                    ).toLocaleString()}
+                  </span>
+                </p>
+              ) : (
+                <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-3">
+                  <input
+                    type="date"
+                    value={meetingInputsByKey[plannerSectionKey]?.date || ""}
+                    onChange={(e) =>
+                      setMeetingInputsByKey((prev) => ({
+                        ...prev,
+                        [plannerSectionKey]: {
+                          ...(prev[plannerSectionKey] || {}),
+                          date: e.target.value,
+                        },
+                      }))
+                    }
+                    className="rounded-md border border-slate-300 px-2 py-1 text-sm"
+                  />
+                  <input
+                    type="time"
+                    value={meetingInputsByKey[plannerSectionKey]?.time || ""}
+                    onChange={(e) =>
+                      setMeetingInputsByKey((prev) => ({
+                        ...prev,
+                        [plannerSectionKey]: {
+                          ...(prev[plannerSectionKey] || {}),
+                          time: e.target.value,
+                        },
+                      }))
+                    }
+                    className="rounded-md border border-slate-300 px-2 py-1 text-sm"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const inputs =
+                        meetingInputsByKey[plannerSectionKey] || {};
+                      if (!inputs.date || !inputs.time || !section.topic) {
+                        return;
+                      }
+                      const iso = new Date(
+                        `${inputs.date}T${inputs.time}`,
+                      ).toISOString();
+                      scheduleTeacherSuggestionMeetingForClass(
+                        activePlannerClassName,
+                        section.topic,
+                        iso,
+                      );
+                      setMeetingInputsByKey((prev) => ({
+                        ...prev,
+                        [plannerSectionKey]: { date: "", time: "" },
+                      }));
+                    }}
+                    className="rounded-lg bg-blue-600 px-3 py-2 text-xs font-semibold text-white"
+                  >
+                    Schedule Meeting
+                  </button>
+                </div>
+              )}
             </div>
           )}
 

@@ -4,7 +4,10 @@ import ApprovalsTab from "./ApprovalsTab";
 import CurriculumSetupTab from "./CurriculumSetupTab";
 import HODSidebar from "./HODSidebar";
 import TaskManagementTab from "./TaskManagementTab";
-import { getTeacherSuggestionsForClass } from "../../sharedPlannerStore";
+import {
+  getAllLeaveApplications,
+  getTeacherSuggestionsForClass,
+} from "../../sharedPlannerStore";
 import { hodApprovals, hodSubject, hodStandards } from "../../hodDashboardData";
 
 function HODDashboard({ onChangeRole }) {
@@ -32,19 +35,12 @@ function HODDashboard({ onChangeRole }) {
     );
   });
 
+  const hasPendingLeaveApproval = getAllLeaveApplications().some((leave) =>
+    isPendingOrNewStatus(leave.status),
+  );
+
   const hasApprovalAlert =
-    hasPendingCurriculumApproval ||
-    hasPendingSuggestionApproval ||
-    (function () {
-      try {
-        const raw = localStorage.getItem("teacherLeaves_v1");
-        if (!raw) return false;
-        const parsed = JSON.parse(raw);
-        return parsed.some((l) => isPendingOrNewStatus(l.status));
-      } catch (e) {
-        return false;
-      }
-    })();
+    hasPendingCurriculumApproval || hasPendingSuggestionApproval;
 
   return (
     <div className="min-h-screen bg-[radial-gradient(circle_at_15%_10%,#dcfce7_0%,transparent_34%),radial-gradient(circle_at_90%_90%,#dbeafe_0%,transparent_32%),#eff6ff] text-slate-800">
@@ -54,6 +50,7 @@ function HODDashboard({ onChangeRole }) {
           onChangeTab={setActiveTab}
           onChangeRole={onChangeRole}
           showApprovalAlert={hasApprovalAlert}
+          showLeaveApprovalAlert={hasPendingLeaveApproval}
         />
 
         <main className="p-4 sm:p-6 lg:p-8">

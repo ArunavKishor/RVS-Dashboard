@@ -1,4 +1,10 @@
-function TeacherSidebar({ activeMenu, onChangeMenu, baseMenuItemClasses }) {
+function TeacherSidebar({
+  activeMenu,
+  onChangeMenu,
+  baseMenuItemClasses,
+  showLeaveManagementAlert,
+  showSuggestionMeetingAlert,
+}) {
   const openLmsPortal = () => {
     window.open(
       "https://learn.ricr.in/login/index.php",
@@ -28,11 +34,14 @@ function TeacherSidebar({ activeMenu, onChangeMenu, baseMenuItemClasses }) {
         <button
           className={`${baseMenuItemClasses} ${
             activeMenu === "overview" ? "bg-[#2f5962]" : "bg-transparent"
-          } min-w-33 lg:min-w-0`}
+          } min-w-33 lg:min-w-0 relative`}
           type="button"
           onClick={() => onChangeMenu("overview")}
         >
-          Overview
+          <span>Overview</span>
+          {showSuggestionMeetingAlert && (
+            <span className="absolute right-2 top-2 size-2.5 rounded-full bg-red-500 shadow-sm" />
+          )}
         </button>
         <button
           className={`${baseMenuItemClasses} ${
@@ -43,15 +52,7 @@ function TeacherSidebar({ activeMenu, onChangeMenu, baseMenuItemClasses }) {
         >
           My Classes
         </button>
-        <button
-          className={`${baseMenuItemClasses} ${
-            activeMenu === "progress" ? "bg-[#2f5962]" : "bg-transparent"
-          } min-w-33 lg:min-w-0`}
-          type="button"
-          onClick={() => onChangeMenu("progress")}
-        >
-          Update Progress
-        </button>
+        {/* Update Progress removed from sidebar per request */}
 
         <button
           className={`${baseMenuItemClasses} ${
@@ -63,11 +64,14 @@ function TeacherSidebar({ activeMenu, onChangeMenu, baseMenuItemClasses }) {
           Assigned tasks
         </button>
         <button
-          className={`${baseMenuItemClasses} bg-transparent min-w-33 lg:min-w-0`}
+          className={`${baseMenuItemClasses} bg-transparent min-w-33 lg:min-w-0 relative`}
           type="button"
           onClick={() => onChangeMenu("leaveManagement")}
         >
-          Leave Management
+          <span>Leave Management</span>
+          {showLeaveManagementAlert && (
+            <span className="absolute right-2 top-2 size-2.5 rounded-full bg-red-500 shadow-sm" />
+          )}
         </button>
         <button
           className={`${baseMenuItemClasses} bg-transparent min-w-33 lg:min-w-0`}
