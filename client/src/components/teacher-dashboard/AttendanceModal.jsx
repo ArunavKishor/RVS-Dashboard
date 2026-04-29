@@ -40,12 +40,27 @@ const formatDateForInput = () => {
   const day = String(today.getDate()).padStart(2, "0");
   const month = String(today.getMonth() + 1).padStart(2, "0");
   const year = today.getFullYear();
+  return `${year}-${month}-${day}`;
+};
+
+const formatDateForDisplay = (value) => {
+  if (!value) {
+    return "";
+  }
+
+  const [year, month, day] = value.split("-");
+  if (!year || !month || !day) {
+    return value;
+  }
+
   return `${day}-${month}-${year}`;
 };
 
 function AttendanceModal({ isOpen, selectedClass, onClose, onSubmit }) {
   const [students, setStudents] = useState([]);
   const [remark, setRemark] = useState("");
+  const [remarkError, setRemarkError] = useState("");
+  const [attendanceError, setAttendanceError] = useState("");
   const [date, setDate] = useState(formatDateForInput());
 
   useEffect(() => {
@@ -59,6 +74,8 @@ function AttendanceModal({ isOpen, selectedClass, onClose, onSubmit }) {
 
     setStudents(baseStudents.map((student) => ({ ...student, status: null })));
     setRemark("");
+    setRemarkError("");
+    setAttendanceError("");
     setDate(formatDateForInput());
   }, [selectedClass]);
 
@@ -91,11 +108,28 @@ function AttendanceModal({ isOpen, selectedClass, onClose, onSubmit }) {
   };
 
   const submitAttendance = () => {
+    const trimmedRemark = remark.trim();
+    const hasAnyMarkedStudent = students.some((student) => student.status);
+
+    if (!trimmedRemark) {
+      setRemarkError("Remark is required before submitting attendance.");
+      return;
+    }
+
+    if (!hasAnyMarkedStudent) {
+      setAttendanceError(
+        "Mark at least one student as Absent or Present before submitting.",
+      );
+      return;
+    }
+
+    setAttendanceError("");
+
     onSubmit({
       className: selectedClass.className,
       subject: selectedClass.subject,
-      date,
-      remark,
+      date: formatDateForDisplay(date),
+      remark: trimmedRemark,
       students,
       stats,
     });
@@ -229,23 +263,61 @@ function AttendanceModal({ isOpen, selectedClass, onClose, onSubmit }) {
                 <input
                   type="text"
                   value={remark}
-                  onChange={(event) => setRemark(event.target.value)}
+                  onChange={(event) => {
+                    setRemark(event.target.value);
+                    if (remarkError) {
+                      setRemarkError("");
+                    }
+                  }}
                   placeholder="Enter remark"
                   className="mt-2 w-full rounded-md border border-blue-200 bg-white px-3 py-2 text-2xl text-slate-800 outline-none placeholder:text-slate-400 focus:border-blue-500"
                 />
+                {remarkError && (
+                  <p className="mt-2 text-sm font-medium text-red-600">
+                    {remarkError}
+                  </p>
+                )}
               </label>
+
+              {attendanceError && (
+                <p className="text-sm font-semibold text-red-600">
+                  {attendanceError}
+                </p>
+              )}
 
               <label className="block">
                 <span className="text-3xl font-semibold text-blue-900">
                   Date
                 </span>
-                <input
-                  type="text"
-                  value={date}
-                  onChange={(event) => setDate(event.target.value)}
-                  placeholder="dd-mm-yyyy"
-                  className="mt-2 w-full rounded-md border border-blue-200 bg-white px-3 py-2 text-2xl text-slate-800 outline-none placeholder:text-slate-400 focus:border-blue-500"
-                />
+                <div className="relative mt-2">
+                  <input
+                    id="attendance-date"
+                    type="date"
+                    value={date}
+                    onChange={(event) => setDate(event.target.value)}
+                    className="no-native-date-picker w-full rounded-md border border-blue-200 bg-white px-3 py-2 pr-12 text-2xl text-slate-800 outline-none focus:border-blue-500"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const input = document.getElementById("attendance-date");
+                      input?.showPicker?.();
+                      input?.focus();
+                    }}
+                    className="absolute inset-y-0 right-0 flex items-center px-3 text-blue-700"
+                    aria-label="Open calendar"
+                  >
+                    <svg className="h-5 w-5" viewBox="0 0 20 20" fill="none">
+                      <path
+                        d="M6 2.5V5M14 2.5V5M3.5 7.5H16.5M4.5 4.5H15.5C16.3284 4.5 17 5.17157 17 6V16C17 16.8284 16.3284 17.5 15.5 17.5H4.5C3.67157 17.5 3 16.8284 3 16V6C3 5.17157 3.67157 4.5 4.5 4.5Z"
+                        stroke="currentColor"
+                        strokeWidth="1.6"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                      />
+                    </svg>
+                  </button>
+                </div>
               </label>
             </div>
 
